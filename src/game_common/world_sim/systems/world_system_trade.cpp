@@ -64,7 +64,7 @@ static void caravan_try_spawn(match_world_state& world, ui16 settlement_index, b
 
         world_path_store::path_handle pathHandle = world_path_store_get_path(world, pathParams);
         // Start == destination (an army standing on the origin): the request returns no path, but there is nothing to walk.
-        if (startLocation != destinationLocation && world.path_store->is_valid_handle(pathHandle))
+        if (startLocation != destinationLocation && !world.path_store->is_valid_handle(pathHandle))
         {
             unreachable[attempt] = destination;
             continue;

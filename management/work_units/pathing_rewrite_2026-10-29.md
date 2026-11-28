@@ -8,9 +8,9 @@ Clean slate, then user (by hand / peer) builds pathing with acceleration structu
 
 ## Skeleton (decided)
 
-- Generalist pathfinder `world_path_find(terrain, params, scratch, out_path)`: used by the client preview. Stub for now.
-- Path store (world-owned), only these used across the sim: (a) get path A to B -> handle; (b) entity movement: takes the entity movement struct, returns bool (false = movement over / impossible); (c) next tile on path (handle, current tile, destination), used by road crews.
-- One enum of path modes replaces mode + flags (`PATH_MODE`: ANY, LAND, LAND_ROADS_ONLY, LAND_PREFER_ROADS, SEA). `path_params {start, end, mode, within_settlement_territory}`.
+- Generalist pathfinder `world_path_find(terrain, params, scratch, out_path)`: used by the client preview. Stub for now. Low-level: uses the path store but is not part of its interface.
+- Path store (world-owned), only these used across the sim: (a) get path A to B -> handle; (b) entity movement: takes the entity movement struct, returns bool (false = movement over / impossible); (c) next tile on path (handle, current tile, destination), used by road crews; (d) `is_valid_handle` (validity is per store).
+- One enum of path modes replaces mode + flags (`PATH_MODE`: only ANY, LAND, SEA for now). `path_params {start, end, mode, within_settlement_territory}`; `within_settlement_territory` ignored for now (TODO in code).
 - Entities keep: sub-tile location, travel speed, path handle (+ `destination`). Road crews hold the handle in `build_road_data`.
 - `require_complete` / canonical direction dropped; may return in another form.
 
@@ -39,7 +39,11 @@ Path optimization over long distances is secondary. Roads make it cheap.
 1. [DONE] Teardown to skeleton: stubs in `world_pathing.cpp`, `build_road_data.path_handle` added, client query path synced.
 2. Rewrite pathfinder + store internals (user, by hand / peer).
    - 2a. [DONE, compiles and works] Acceleration structure: path areas, weighted connections, area ID per tile, land / sea components, `world_path_reachable`.
-   - 2b. Pathfinder on top of it.
+   - 2b. Pathfinder on top of it (`world_path_find`), two levels:
+       - Reachability reject (`world_path_reachable`).
+       - High-level search over areas using connection costs.
+       - Low-level tile search area to area along that route. Later: only the next N areas when the full path isn't cached.
+       - No road-driven cost updates yet (later: flag areas for cost recompute when a tile's travel cost changes). No caching.
    - 2c. Store interface (handles, movement, next tile), plus the internal work for the path cache. Includes updating connection costs on road changes.
 
 Left over from 2a:

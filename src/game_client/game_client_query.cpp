@@ -37,10 +37,19 @@ void game_client_query_path(game_client& backend, world_location start, world_lo
 {
 	out_path.length = 0;
 
-	if (backend.local_match == nullptr) return;
+	// point_count holds the caller's capacity on input: the early returns must zero it so that out_path reads as empty.
+	if (backend.local_match == nullptr)
+	{
+		out_path.point_count = 0;
+		return;
+	}
 
 	const world_terrain& terrain = *backend.local_match->world->terrain;
-	if (start.x >= terrain.size_tiles.x || start.y >= terrain.size_tiles.y || end.x >= terrain.size_tiles.x || end.y >= terrain.size_tiles.y) return;
+	if (start.x >= terrain.size_tiles.x || start.y >= terrain.size_tiles.y || end.x >= terrain.size_tiles.x || end.y >= terrain.size_tiles.y)
+	{
+		out_path.point_count = 0;
+		return;
+	}
 
 	backend.path_scratch.clear();
 

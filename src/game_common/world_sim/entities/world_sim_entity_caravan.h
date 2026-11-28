@@ -14,12 +14,6 @@ static inline bool caravan_is_ship(WORLD_ENTITY_CARAVAN_FLAGS flags)
     return ((ui8)flags & (ui8)WORLD_ENTITY_CARAVAN_FLAGS::IS_SHIP) != 0;
 }
 
-// What caravans can cross: land only. Ships (IS_SHIP): water only.
-static inline PATH_MODE caravan_path_mode(WORLD_ENTITY_CARAVAN_FLAGS flags)
-{
-    return caravan_is_ship(flags) ? PATH_MODE_SEA : PATH_MODE_LAND;
-}
-
 // Tile a caravan leaves from / travels to for a settlement: the settlement tile, or for ships its dock tile (settlement_dock_tile).
 // A ship endpoint without a dock (should not happen: ship origins have a Trade Port, ship destinations are coastal) falls back to the settlement tile.
 static inline world_location caravan_endpoint(const match_world_state& world, WORLD_ENTITY_CARAVAN_FLAGS flags, ui16 settlement_index)

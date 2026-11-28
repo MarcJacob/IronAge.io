@@ -16,8 +16,6 @@ enum PATH_MODE : ui8
 {
 	PATH_MODE_ANY, // Any terrain.
 	PATH_MODE_LAND,
-	PATH_MODE_LAND_ROADS_ONLY, // Land, road tiles only.
-	PATH_MODE_LAND_PREFER_ROADS, // Land, sticking to the road network where it helps.
 	PATH_MODE_SEA,
 
 	PATH_MODE_COUNT
@@ -32,6 +30,7 @@ struct path_params
 	PATH_MODE mode;
 
     // Optional.
+	// @TODO(Marc): Not supported yet, the pathfinding and path store functions ignore it.
 	entity_guid opt_settlement_territory; // If set to a settlement entity, limits the search to the settlement's territory.
     // ...
 };

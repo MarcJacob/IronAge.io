@@ -229,10 +229,8 @@ static path ai_path_find(const match_world_state& world, world_location start, w
 
 static bool ai_road_connected(const match_world_state& world, world_location a, world_location b)
 {
-	if (a == b) return true;
-
-	path found = ai_path_find(world, a, b, PATH_MODE_LAND_ROADS_ONLY);
-	return found.length > 0;
+	// @TODO(Marc): There is no roads-only path query: distinct tiles are never reported as road connected.
+	return a == b;
 }
 
 static ui32 ai_road_route_cost(const match_world_state& world, world_location a, world_location b)

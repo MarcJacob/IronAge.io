@@ -584,9 +584,7 @@ export function get_memory_bytes(): Uint8Array<ArrayBuffer>
 // Mirrors PATH_MODE (world_pathing.h).
 export const PATH_MODE_ANY = 0;
 export const PATH_MODE_LAND = 1;
-export const PATH_MODE_LAND_ROADS_ONLY = 2;
-export const PATH_MODE_LAND_PREFER_ROADS = 3;
-export const PATH_MODE_SEA = 4;
+export const PATH_MODE_SEA = 2;
 
 // Asks the backend for a path between two world tiles. Returns its tiles in order, start tile excluded. Empty if there is nothing to follow.
 // If territory_guid is a settlement's guid, the path is limited to that settlement's territory.

@@ -53,9 +53,6 @@ static inline ui8 world_tile_move_cost(const world_terrain& terrain, ui16 region
     // Roads return the road travel cost no matter what.
     if (region.status[tile_index].is_road) return ROAD_TRAVEL_COST;
 
-    // Stop here if we can only path on roads.
-    if (params.mode == PATH_MODE_LAND_ROADS_ONLY) return 0;
-
     // If a valid "within settlement territory" guid was given, prevent pathing through any tile that isn't in the settlement.
     if (params.opt_settlement_territory.is_valid() 
             && params.opt_settlement_territory.get_index() != terrain.regions[region_index].owners[tile_index]) return 0;
