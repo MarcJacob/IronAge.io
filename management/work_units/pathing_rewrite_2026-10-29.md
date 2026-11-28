@@ -39,12 +39,18 @@ Path optimization over long distances is secondary. Roads make it cheap.
 1. [DONE] Teardown to skeleton: stubs in `world_pathing.cpp`, `build_road_data.path_handle` added, client query path synced.
 2. Rewrite pathfinder + store internals (user, by hand / peer).
    - 2a. [DONE, compiles and works] Acceleration structure: path areas, weighted connections, area ID per tile, land / sea components, `world_path_reachable`.
-   - 2b. Pathfinder on top of it (`world_path_find`), two levels:
-       - Reachability reject (`world_path_reachable`).
-       - High-level search over areas using connection costs.
-       - Low-level tile search area to area along that route. Later: only the next N areas when the full path isn't cached.
-       - No road-driven cost updates yet (later: flag areas for cost recompute when a tile's travel cost changes). No caching.
-   - 2c. Store interface (handles, movement, next tile), plus the internal work for the path cache. Includes updating connection costs on road changes.
+   - 2b. [DONE, works] Two-level A* (`world_path_find`): reachability reject, search over areas, then 8-direction tile search over the first 8 areas of the route. Every tile is a path point.
+   - 2c. [WIP] Store interface (`get_path`, `move_entity`, `next_tile`, `is_valid_handle`): temporary version, appears to work, entities move. Only the last path is stored.
+3. Remaining:
+   - Fix: on routes over 8 areas the low-level search targets an area center that may be outside the area, can hit `ASSERT(nextNode != nullptr)` (TODO in code). Proposed: target the portal tile.
+   - Multi-path storage and cache (reference-counted handles, invalidation); cache each entity's progress on its path.
+   - Straight-line segments (helpers written, unused), then line walk in `next_tile` and true path length.
+   - Moving window for long routes.
+   - Performance: paths re-searched often, node selection is a linear scan.
+   - Refactor the three movement loops into `entity_move_to_destination`.
+   - `PATH_MODE_ANY` across land and sea.
+   - Connection cost updates for roads (flag areas for recompute).
+   - Later: sub-tile destinations.
 
 Left over from 2a:
 
@@ -55,4 +61,4 @@ Left over from 2a:
 
 ## Next step
 
-2b: pathfinder.
+Fix the long-route assert, then multi-path storage and caching.

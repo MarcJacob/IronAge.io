@@ -53,6 +53,7 @@ static bool worker_logic_build_road_tick(match_world_state& world, ui16 worker_i
     path_params params {};
     params.start = data.head;
     params.end = data.destination;
+    params.mode = PATH_MODE_LAND;
 
     // Find the next tile to build, skipping the ones that are already roads.
     world_location next;

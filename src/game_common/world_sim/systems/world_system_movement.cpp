@@ -161,18 +161,38 @@ void world_system_entity_movement_decision(match_world_state& world)
 
 void world_system_entity_movement(match_world_state& world)
 {
+    // @TODO(Marc): Refactor the path request and movement done for each entity type into common entity movement
+    // code, something like entity_move_to_destination.
     world_entity_armies& armies = world.entities->armies;
 	for (ui32 armyIndex = 0; armyIndex < armies.max_count; armyIndex++)
 	{
 		if (!armies.guids[armyIndex].is_valid()) continue;
-		world_path_store_move_entity(world, armies.location[armyIndex], armies.movement[armyIndex]);
+
+		// Get a new path if the current one is gone or leads somewhere else.
+		world_entity_movement& movement = armies.movement[armyIndex];
+		if (armies.location[armyIndex] != movement.destination
+			&& (!world.path_store->is_valid_handle({ movement.path_handle }) || world.path_store->stored_params.end != movement.destination))
+		{
+			movement.path_handle = world_path_store_get_path(world, { .start = armies.location[armyIndex], .end = movement.destination, .mode = PATH_MODE_LAND }).value;
+		}
+
+		world_path_store_move_entity(world, armies.location[armyIndex], movement);
 	}
 
     world_entity_workers& workers = world.entities->workers;
     for (ui32 workerIndex = 0; workerIndex < workers.max_count; workerIndex++)
     {
         if (!workers.guids[workerIndex].is_valid()) continue;
-		world_path_store_move_entity(world, workers.location[workerIndex], workers.movement[workerIndex]);
+
+        // Get a new path if the current one is gone or leads somewhere else.
+        world_entity_movement& movement = workers.movement[workerIndex];
+        if (workers.location[workerIndex] != movement.destination
+            && (!world.path_store->is_valid_handle({ movement.path_handle }) || world.path_store->stored_params.end != movement.destination))
+        {
+            movement.path_handle = world_path_store_get_path(world, { .start = workers.location[workerIndex], .end = movement.destination, .mode = PATH_MODE_LAND }).value;
+        }
+
+        world_path_store_move_entity(world, workers.location[workerIndex], movement);
     }
 
     world_entity_caravans& caravans = world.entities->caravans;
@@ -180,7 +200,16 @@ void world_system_entity_movement(match_world_state& world)
     {
         if (!caravans.guids[caravanIndex].is_valid()) continue;
 
+        // Get a new path if the current one is gone or leads somewhere else.
+        world_entity_movement& movement = caravans.movement[caravanIndex];
+        if (caravans.location[caravanIndex] != movement.destination
+            && (!world.path_store->is_valid_handle({ movement.path_handle }) || world.path_store->stored_params.end != movement.destination))
+        {
+            const PATH_MODE mode = caravan_is_ship(caravans.flags[caravanIndex]) ? PATH_MODE_SEA : PATH_MODE_LAND;
+            movement.path_handle = world_path_store_get_path(world, { .start = caravans.location[caravanIndex], .end = movement.destination, .mode = mode }).value;
+        }
+
         // The result (false = arrived or impossible) is not used yet: no unreachable-destination handling for now.
-		world_path_store_move_entity(world, caravans.location[caravanIndex], caravans.movement[caravanIndex]);
+        world_path_store_move_entity(world, caravans.location[caravanIndex], movement);
     }
 }

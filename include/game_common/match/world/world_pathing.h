@@ -79,14 +79,18 @@ struct path_area_connection
     path_area_id dest_area;
     world_location portal_tile;
     ui16 travel_cost; // Travel cost used when going through this connection in high-level pathfinding.
-                      // Average travel cost from the origin area's tiles to the portal tile, in TRAVEL_DIST_WEIGHT units.
+                      // Average travel cost from the origin area's tiles to the portal tile, as a sum of tile move costs.
 };
 
 struct path_area
 {
     PATH_AREA_TYPE type;
-    path_area_id component;
-    path_area_connection* connections;
+    ui16 component; // Reachability component, IE the continent / island / sea / lake this area is part of.
+
+    world_location center_location; // Average location of this area's tiles. Used as heuristic for high-level pathfinding.
+                                    // NOT guaranteed to be inside the area !
+
+    path_area_connection* connections; // Outgoing connections to other areas.
     ui16 connection_count;
 };
 
@@ -95,9 +99,11 @@ struct path_area
 struct world_path_areas
 {
     path_area_id* tile_areas; // X-major, region by region (uses the same world location -> region / tile index as terrain tiles).
+
     path_area* areas; // Indexed by path_area_id. Slot 0 is the reserved "none" area.
     ui32 area_count; // Including slot 0.
-    path_area_connection* connections;
+
+    path_area_connection* connections; // Contains all connections between areas.
     ui32 connection_count;
 };
 
@@ -112,7 +118,7 @@ struct world_path_store
         struct
         {
             ui16 index; // Index of path in internal storage array.
-            ui16 creation_tick; // modulated tick this path was created on.
+            ui16 key; // Hash of the request the path was computed for, to tell apart paths using the same index.
         };
     };
 
@@ -123,7 +129,13 @@ struct world_path_store
 
     world_path_areas* areas; // Stored in Storage. Contains path area data over the entire covered world.
 
-    inline bool is_valid_handle(const path_handle& handle) const { return false; } // @TODO(Marc): Lookup path storage.
+    // @TEMP(Marc): Only the last computed path is stored, at index 0. Any new path request replaces it.
+    static constexpr ui16 STORED_POINT_CAPACITY = 4096;
+    path stored_path; // Points are in Storage.
+    path_params stored_params; // Request the stored path was computed for.
+    path_handle stored_handle; // Handle of the stored path. 0 = none.
+
+    inline bool is_valid_handle(const path_handle& handle) const { return handle.value != 0 && handle.value == stored_handle.value; }
 };
 
 // Identifies a path kept by the world's path store. 0 = no path.
