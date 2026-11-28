@@ -243,7 +243,7 @@ match_world_state* world_state_init(mem_arena& memory, const game_match_start_pa
     }
 
     // Init path store & acceleration structures.
-	newWorld->path_store = world_path_store_init(*newWorld, memory);
+	newWorld->path_store = world_path_store_init(*newWorld->terrain, memory);
 	if (newWorld->path_store == nullptr) goto WORLD_INIT_FAIL;
 
 	world_update_player_stats(*newWorld);

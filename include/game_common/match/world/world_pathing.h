@@ -55,11 +55,16 @@ struct path
 // Does not necessarily return the best possible path, but rather the path an entity would take.
 void world_path_find(const match_world_state& world, const path_params& params, mem_arena& scratch, path& out_path);
 
+// True if the two tiles (in the world) are in the same land or sea component, IE one can be reached from the other
+// without changing between land and sea. Ignores any other path restriction.
+bool world_path_reachable(const match_world_state& world, world_location from, world_location to);
+
 // Possible types for a path area.
 // For now, binary. Later we may want to break it down into something more granular, in case we want to prevent
 // some entities from crossing mountains, or allow others to only navigate on coastlines, and so on.
 enum class PATH_AREA_TYPE : ui8
 {
+    INVALID, // Zero value: marks the reserved area 0 and any zero-initialized area.
     LAND,
     SEA,
 };
@@ -75,7 +80,15 @@ struct path_area_connection
     path_area_id dest_area;
     world_location portal_tile;
     ui16 travel_cost; // Travel cost used when going through this connection in high-level pathfinding.
-                      // Estimated from roughly how costly it is to reach some center-mass tile of the area to the portal tile.
+                      // Average travel cost from the origin area's tiles to the portal tile, in TRAVEL_DIST_WEIGHT units.
+};
+
+struct path_area
+{
+    PATH_AREA_TYPE type;
+    path_area_id component;
+    path_area_connection* connections;
+    ui16 connection_count;
 };
 
 // Stores Path Areas which are local pathing components with land or sea types, located in Path Regions
@@ -83,8 +96,10 @@ struct path_area_connection
 struct world_path_areas
 {
     path_area_id* tile_areas; // X-major, region by region (uses the same world location -> region / tile index as terrain tiles).
-    PATH_AREA_TYPE* types;
+    path_area* areas; // Indexed by path_area_id. Slot 0 is the reserved "none" area.
+    ui32 area_count; // Including slot 0.
     path_area_connection* connections;
+    ui32 connection_count;
 };
 
 // Internal acceleration structure used by the world, defining a graph of pathing zones / components to quickly

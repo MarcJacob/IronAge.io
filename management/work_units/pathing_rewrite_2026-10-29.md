@@ -21,10 +21,10 @@ Path optimization over long distances is secondary. Roads make it cheap.
 
 - World path store initialization = create acceleration structures.
     - Path areas. Build a grid, identify land and sea components by reachability.
-        - Construction: Each tile given a local component index. Flood fill with lowest component ID by type depending on start tile type. Keep track of which components remain. 8 bits (so grid mesh size is 16x16).
+        - Construction: flood fill each 16x16 grid cell into land / sea areas. Area ids are global ui16, stored per tile. No area merging.
         - Vast majority of grid tiles will have one (land / sea) or two (coast) components, sometimes three (straights, lakes...).
         - Determine reachability graph. Each local component can link to neighbouring components of the same time if they both touch a common grid edge.
-        - Connections are double sided so only stored once per pair. Number of pairs depends on overall complexity of the graph, gets bad if there are a lot of small land / sea areas everywhere.
+        - Connections are stored once per direction; cost = average from the area's tiles to the portal. No squeezing through corners. Number of pairs depends on overall complexity of the graph, gets bad if there are a lot of small land / sea areas everywhere.
             - Total size is variable. Max allowable size for world to be validated ?
             - Total connections count for flat world (only land or only sea) of grid dimensions d x d converges to 4^log2(d).
                 - For 8 x 8 regions, d = 64 x 64, something close to 4^6 = 4096 connections.
@@ -38,10 +38,17 @@ Path optimization over long distances is secondary. Roads make it cheap.
 
 1. [DONE] Teardown to skeleton: stubs in `world_pathing.cpp`, `build_road_data.path_handle` added, client query path synced.
 2. Rewrite pathfinder + store internals (user, by hand / peer).
-   - 2a. [WIP, user by hand] Acceleration structure: path areas on a tight grid over the world; weighted connections between areas (each with a cost); area ID per tile; reachability component (land or sea) per area.
+   - 2a. [DONE, compiles and works] Acceleration structure: path areas, weighted connections, area ID per tile, land / sea components, `world_path_reachable`.
    - 2b. Pathfinder on top of it.
-   - 2c. Store interface (handles, movement, next tile), plus the internal work for the path cache.
+   - 2c. Store interface (handles, movement, next tile), plus the internal work for the path cache. Includes updating connection costs on road changes.
+
+Left over from 2a:
+
+- Corner-squeeze @TODO in the cost search.
+- Only one portal tile per run (the first one).
+- Connection pass still asserts on a full arena (no false return).
+- Storage is a fixed 4 MiB, not counted in memory sizing (`game_common_main.cpp:38`).
 
 ## Next step
 
-Finish 2a (user, by hand), then 2b / 2c.
+2b: pathfinder.
