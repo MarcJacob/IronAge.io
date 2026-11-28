@@ -39,7 +39,7 @@ Path optimization over long distances is secondary. Roads make it cheap.
 1. [DONE] Teardown to skeleton: stubs in `world_pathing.cpp`, `build_road_data.path_handle` added, client query path synced.
 2. Rewrite pathfinder + store internals (user, by hand / peer).
    - 2a. [DONE, compiles and works] Acceleration structure: path areas, weighted connections, area ID per tile, land / sea components, `world_path_reachable`.
-   - 2b. Pathfinder on top of it (`world_path_find`), two levels:
+   - 2b. [WIP] Pathfinder on top of it (`world_path_find`), two levels:
        - Reachability reject (`world_path_reachable`).
        - High-level search over areas using connection costs.
        - Low-level tile search area to area along that route. Later: only the next N areas when the full path isn't cached.
