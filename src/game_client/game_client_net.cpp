@@ -267,9 +267,22 @@ GAME_MESSAGE_TYPE game_client_process_game_message(game_client& backend, ui32 me
 
 		break;
 	}
-	// The frontend reads placement picks straight from the net message buffer: nothing to do here.
+	// Keep the latest pick of each player, for the frontend to read.
 	case GAME_MESSAGE_TYPE::SERVER_PLACEMENT_PICK:
+	{
+		if (backend.state.current != CLIENT_STATE::IN_MATCH) return GAME_MESSAGE_TYPE::INVALID;
+
+		const auto& pick = header->get_payload_ref<game_message_payload_placement_pick>();
+		game_client_placement_picks& stored = backend.placement_picks;
+
+		ui16 pickIndex = 0;
+		while (pickIndex < stored.count && stored.picks[pickIndex].player_id != pick.player_id) pickIndex++;
+		if (pickIndex >= LOBBY_MAX_PLAYER_COUNT) return GAME_MESSAGE_TYPE::INVALID;
+
+		stored.picks[pickIndex] = pick;
+		if (pickIndex == stored.count) stored.count++;
 		break;
+	}
 	// The frontend reads the winner from the buffer, then calls game_client_end_local_match
 	// (through the platform) to drop the local match. Cleanup lives in that one place only.
 	// The server takes the client out of the lobby: it gets the lobby list again.

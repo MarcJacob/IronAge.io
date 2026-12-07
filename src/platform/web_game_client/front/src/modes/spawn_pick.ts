@@ -1,6 +1,6 @@
-// Placement phase (between MATCH_STARTED and the first SERVER_TICK): the picks of every player, the click-to-pick input and the placement UI.
-// Picks are not secret and arrive from the server, own picks included, so dots only ever show server state.
-// The countdown is indicative only: the mode ends on the first SERVER_TICK, whatever the countdown says.
+// Placement phase (between match start and the first match tick): the picks of every player, the click-to-pick input and the placement UI.
+// Picks are not secret and are read from the backend, own picks included, so dots only ever show server state.
+// The countdown is indicative only: the mode ends once the match ticks, whatever the countdown says.
 
 import * as Core from "../core.js"
 import * as Backend from "../backend.js"
@@ -21,8 +21,6 @@ const COLOR_FAR = [128, 128, 128];
 
 export class SpawnPick extends Core.Mode
 {
-    private picks = new Map<number, { x: number, y: number }>(); // Per player id.
-
     private countdown_end_ms = 0; // performance.now() timestamp at which the countdown reaches 0.
 
     constructor(private local_player_id: number, private countdown_ms: number) { super(); }
@@ -42,7 +40,15 @@ export class SpawnPick extends Core.Mode
 
     on_frame_update(delta_time_s: number): void
     {
+        // The first tick ends the placement phase: the match proceeds as an ordinary one.
+        if (Backend.get_world_age() > 0)
+        {
+            Core.replace_top_mode(new MainPlay());
+            return;
+        }
+
         this.submit_placement_ui();
+        this.update_dots();
     }
 
     private submit_placement_ui(): void
@@ -64,19 +70,6 @@ export class SpawnPick extends Core.Mode
         return true;
     }
 
-    on_net_message(message_type: number): void
-    {
-        if (message_type === Backend.MESSAGE_TYPE.SERVER_PLACEMENT_PICK)
-        {
-            const pick = Backend.read_server_placement_pick();
-            this.picks.set(pick.player_id, { x: pick.x, y: pick.y });
-            this.update_dots();
-        }
-        else if (message_type === Backend.MESSAGE_TYPE.SERVER_TICK)
-        {
-        }
-    }
-
     // Asks the server to start at the given tile. The dot moves once the server rebroadcasts it.
     private send_pick(tile: { x: number, y: number }): void
     {
@@ -86,12 +79,13 @@ export class SpawnPick extends Core.Mode
     private update_dots(): void
     {
         const dots: Render.OverlayDot[] = [];
-        const own = this.picks.get(this.local_player_id);
+        const picks = Backend.read_placement_picks();
+        const own = picks.find(pick => pick.player_id === this.local_player_id);
 
-        for (const [playerId, pick] of this.picks)
+        for (const pick of picks)
         {
             let color = COLOR_OWN;
-            if (playerId !== this.local_player_id)
+            if (pick.player_id !== this.local_player_id)
             {
                 // Without an own pick (yet), others are plain red.
                 let farness = 0;

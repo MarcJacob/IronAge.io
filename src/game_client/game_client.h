@@ -78,6 +78,13 @@ void game_client_output_client_tick_message(game_client& backend);
 
 // END NET MESSAGE FUNCTIONS
 
+// Placement picks of the current match, at most one per player. Read by the web client at fixed offsets (backend.ts).
+struct game_client_placement_picks
+{
+	ui16 count;
+	game_message_payload_placement_pick picks[LOBBY_MAX_PLAYER_COUNT];
+};
+
 // Main state structure of the game client backend.
 // Implements the backend interface structure for use by the platform / frontend.
 struct game_client
@@ -90,12 +97,14 @@ struct game_client
 	game_match* local_match; // Pointer to local match simulation if any.
 	match_player_id controlled_player_id; // ID of controlled player in active match.
                                           
-    ui32 match_time_ms; // Locally-measured elapsed time in current match.
-    ui32 match_last_tick_time_ms; // match_time_ms value when the match was last ticked.
+    double match_time_ms; // Locally-measured elapsed time in current match. Fractional: frames are not whole milliseconds.
+    double match_last_tick_time_ms; // match_time_ms value when the match was last ticked.
 
 	game_client_input_state input; // State of input on the client, impacted by input calls from the frontend.
 
 	client_render_state render_state; // Screen render state / memory.
+
+	game_client_placement_picks placement_picks; // Emptied on every match begin.
 
 	static constexpr ui32 NET_MSG_BUFFER_SIZE = KiB(4);
 	ui8 net_msg_buffer[NET_MSG_BUFFER_SIZE]; // Filled by the host with a received message's bytes before processing.

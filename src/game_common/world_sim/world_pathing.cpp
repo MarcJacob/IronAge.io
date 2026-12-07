@@ -1173,8 +1173,6 @@ void world_path_find(const match_world_state& world, const path_params& params, 
         highLevel.process_open_node(*world.path_store->areas, nextNode);
     }
 
-    DEBUG_LOGF("High level path search done after opening %d nodes.", highLevel.node_count);
-
     // Part 2: Low level path finding from start location to up to 2 areas forward, or destination.
     
     // Unreachable destinations are rejected before the search, so it always finds a route.
@@ -1212,19 +1210,27 @@ void world_path_find(const match_world_state& world, const path_params& params, 
 
     lowLevel.path_params = params;
 
-    // @TEMP(Marc): Target either true destination or center of last area that fits in the low level search.
-    // Ideally it should target the last portal / connection going in the correct direction. For now we rely
-    // on the fact pathing requests are repeated so entities never actually reach the end of the low level path
-    // unless it's complete.
-    // @TODO(Marc): An area's center is not guaranteed to be inside the area. If it is outside the searched areas or
-    // can't be walked on, the search never reaches it and asserts. Target a tile known to be in the area instead,
-    // such as the portal tile leading into it.
-    lowLevel.path_params.end =isComplete ? 
-        params.end : world.path_store->areas->areas[route[highLevelNodeCount - 1]->area_id].center_location;
+    // Target either the true destination, or the portal tile of the last area of the low level search that leads
+    // to the next area of the route. A portal is always a tile of its connection's origin area, so it can be reached.
+    // For now we rely on the fact pathing requests are repeated so entities never actually reach the end of the low
+    // level path unless it's complete.
+    lowLevel.path_params.end = params.end;
+    if (!isComplete)
+    {
+        const path_area& lastArea = world.path_store->areas->areas[route[highLevelNodeCount - 1]->area_id];
+        for (ui16 connectionIndex = 0; connectionIndex < lastArea.connection_count; connectionIndex++)
+        {
+            if (lastArea.connections[connectionIndex].dest_area == route[highLevelNodeCount]->area_id)
+            {
+                lowLevel.path_params.end = lastArea.connections[connectionIndex].portal_tile;
+                break;
+            }
+        }
+    }
 
     lowLevel.update_search_target(world);
 
-    // Search from the start tile to the target: the destination, or the center of the last area of the low level search.
+    // Search from the start tile to the target: the destination, or the portal out of the last area of the search.
     lowLevel.try_open_node(params.start, 0, nullptr, 0); // The start tile is in the first area of the route.
 
     for (;;)

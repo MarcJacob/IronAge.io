@@ -47,6 +47,13 @@ WASM_EXPORT game_lobby_state* client_get_lobby_state_offset()
 	return &WEB_CLIENT.backend->state.lobby_state;
 }
 
+// game_client_placement_picks: placement picks of the current match.
+WASM_EXPORT game_client_placement_picks* client_get_placement_picks_offset()
+{
+	ASSERT(WEB_CLIENT.backend != nullptr);
+	return &WEB_CLIENT.backend->placement_picks;
+}
+
 // game_message_payload_join_lobby_response: last join response received.
 WASM_EXPORT game_message_payload_join_lobby_response* client_get_join_response_offset()
 {

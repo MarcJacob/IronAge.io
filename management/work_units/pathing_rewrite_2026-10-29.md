@@ -42,7 +42,7 @@ Path optimization over long distances is secondary. Roads make it cheap.
    - 2b. [DONE, works] Two-level A* (`world_path_find`): reachability reject, search over areas, then 8-direction tile search over the first 8 areas of the route. Every tile is a path point.
    - 2c. [WIP] Store interface (`get_path`, `move_entity`, `next_tile`, `is_valid_handle`): temporary version, appears to work, entities move. Only the last path is stored.
 3. Remaining:
-   - Fix: on routes over 8 areas the low-level search targets an area center that may be outside the area, can hit `ASSERT(nextNode != nullptr)` (TODO in code). Proposed: target the portal tile.
+   - [fixed, tested] Long-route assert: low-level search now targets the portal tile toward the next area.
    - Multi-path storage and cache (reference-counted handles, invalidation); cache each entity's progress on its path.
    - Straight-line segments (helpers written, unused), then line walk in `next_tile` and true path length.
    - Moving window for long routes.
@@ -51,6 +51,20 @@ Path optimization over long distances is secondary. Roads make it cheap.
    - `PATH_MODE_ANY` across land and sea.
    - Connection cost updates for roads (flag areas for recompute).
    - Later: sub-tile destinations.
+
+## Performance findings (static inspection, not measured)
+
+Main causes, in order:
+
+1. Only one path is stored: with 2+ movers, every mover runs a full two-level search every tick. Fix: one path per handle.
+2. A walking road crew costs 2 searches per tick, even alone. Same fix.
+3. Low-level node selection scans all 2048 node slots. Fix: binary heap.
+4. Minor: road-cost heuristic widens plains searches; high-level selection and node lookup are linear.
+
+Watch when fixing 1:
+
+- A lone mover never re-searches, so routes over 8 areas may get stuck past the portal. Per-handle storage exposes this for everyone: needs the moving window.
+- Possible asserts: AI path buffer 256 points, high-level search 1024 nodes.
 
 Left over from 2a:
 
@@ -61,4 +75,4 @@ Left over from 2a:
 
 ## Next step
 
-Fix the long-route assert, then multi-path storage and caching.
+On resume: multi-path storage with the moving window, then the heap. Meanwhile test on small maps.

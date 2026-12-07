@@ -8,7 +8,7 @@ How the TypeScript of the web client is organized. See *../front.imprint.md* for
   Structures read at fixed offsets mirror the C++ ones by hand: keep both in sync.
 
 - *main.ts* owns the lifecycle of the app: start-up order, the websocket, backend match start / end, canvas visibility.
-  It hands every server message to the backend, then to the modes. It does not decide what the player sees or can do.
+  It hands every server message to the backend. It does not decide what the player sees or can do.
 
 - *core.ts* holds the shared basics: frame loop, match joined / ended callbacks, message sending, and the Mode system (below).
 - *modes/* decides what the player sees and can do at any moment. See below.
@@ -45,12 +45,13 @@ without Escape handling), then the new mode is pushed directly on the parent. A 
 ### Events
 
 Modes override what they need on *Mode*: entry, exit, suspended (a child was pushed above), resumed (the child above was popped),
-frame update, click, context menu, key down, escape, net message.
+frame update, click, context menu, key down, escape.
+Modes never see network messages: they read the resulting match state from the backend, so that singleplayer and multiplayer share the same flow.
 - Input events (click, context menu, key down, escape) are offered to the modes **from the top of the stack down**. A handler returns true if it handled the event,
   which stops the dispatch. The default handlers return false, so the event falls through to the mode below (Escape defaults to popping the mode and returns true).
   A mode handles only the inputs it owns (its exit key, its clicks) and returns false for the rest: to switch to a sibling mode, the key falls through to the parent,
   which pushes the other mode.
-- Frame updates and net messages go to **every mode of the stack, bottom first** (net messages top first).
+- Frame updates go to **every mode of the stack, bottom first**.
   Parents keep running while a child is on top. They know their children, so they adapt using *is_top* (kept by the stack, read-only for modes)
   and the suspended / resumed events.
 - Because frame updates run bottom first, a child's frame update has the last word on shared state (e.g. render config).

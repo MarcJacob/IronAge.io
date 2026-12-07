@@ -178,6 +178,7 @@ interface ClientExports extends WebAssembly.Exports
     client_get_lobby_list_offset(): number; // Pointer to game_message_payload_server_lobby_list.
     client_get_lobby_state_offset(): number; // Pointer to game_lobby_state.
     client_get_join_response_offset(): number; // Pointer to game_message_payload_join_lobby_response.
+    client_get_placement_picks_offset(): number; // Pointer to game_client_placement_picks.
     client_was_kicked(): number; // wasm bool: 0 or 1.
     client_get_kick_reason(): LOBBY_KICK_REASON;
 
@@ -474,12 +475,20 @@ export interface PlacementPick
     y: number;
 }
 
-// Mirrors game_message_payload_placement_pick, packed, 6 bytes: player_id (ui16 @0), picked_loc x / y (ui16 @2, @4), in tiles.
-// Only call after process_net_message returned SERVER_PLACEMENT_PICK.
-export function read_server_placement_pick(): PlacementPick
+// Placement picks of the current match. Mirrors game_client_placement_picks (src/game_client/game_client.h): count (ui16 @0), then from @2
+// game_message_payload_placement_pick entries, packed, 6 bytes: player_id (ui16 @0), picked_loc x / y (ui16 @2, @4), in tiles.
+export function read_placement_picks(): PlacementPick[]
 {
-    const view = new DataView(CLIENT_BACKEND.memory.buffer, CLIENT_BACKEND.client_get_net_message_buffer_offset() + GAME_MESSAGE_PAYLOAD_OFFSET, 6);
-    return { player_id: view.getUint16(0, true), x: view.getUint16(2, true), y: view.getUint16(4, true) };
+    const offset = CLIENT_BACKEND.client_get_placement_picks_offset();
+    const count = new DataView(CLIENT_BACKEND.memory.buffer, offset, 2).getUint16(0, true);
+
+    const picks: PlacementPick[] = [];
+    for (let i = 0; i < count; i++)
+    {
+        const view = new DataView(CLIENT_BACKEND.memory.buffer, offset + 2 + i * 6, 6);
+        picks.push({ player_id: view.getUint16(0, true), x: view.getUint16(2, true), y: view.getUint16(4, true) });
+    }
+    return picks;
 }
 
 // Builds a CLIENT_PLACEMENT_PICK message (header: type ui8, payload_size ui16; payload as above) for the given tile.

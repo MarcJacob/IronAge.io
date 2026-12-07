@@ -44,8 +44,9 @@ export class LobbyBase extends Core.Mode
 {
     // Notice of the previous match's end, shown on the lobby list until the next join.
     private match_ended_notice: string | null;
-    // performance.now() of the last lobby state received, to run the countdown locally.
-    private lobby_state_received_ms: number = 0;
+    // Last countdown value received and performance.now() when it was first seen, to run the countdown locally.
+    private lobby_countdown_ms: number = 0;
+    private lobby_countdown_seen_ms: number = 0;
     private unsubscribe: (() => void)[] = [];
 
     // match_ended: set when entering because of a match end. winner_id null = no winner.
@@ -139,6 +140,12 @@ export class LobbyBase extends Core.Mode
         // The lobby state follows the join response: until it arrives it is zeroed (player cap 0), so the screen still shows "joining".
         const joining = state === CLIENT_STATE.JOINING_LOBBY || lobby.match_start_params.player_count === 0;
 
+        if (lobby.countdown_remaining_ms !== this.lobby_countdown_ms)
+        {
+            this.lobby_countdown_ms = lobby.countdown_remaining_ms;
+            this.lobby_countdown_seen_ms = performance.now();
+        }
+
         return {
             lobby_id: joining ? null : lobby.match_slot_index,
             test_mode: lobby.test_mode,
@@ -148,7 +155,7 @@ export class LobbyBase extends Core.Mode
             map_height: lobby.match_start_params.world_size_regions_y,
             seed: lobby.match_start_params.random_seed,
             tick_rate: lobby.match_start_params.tick_rate,
-            countdown_ms: lobby.countdown_remaining_ms === 0 ? null : lobby.countdown_remaining_ms - (performance.now() - this.lobby_state_received_ms),
+            countdown_ms: lobby.countdown_remaining_ms === 0 ? null : lobby.countdown_remaining_ms - (performance.now() - this.lobby_countdown_seen_ms),
         };
     }
 }

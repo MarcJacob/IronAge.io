@@ -57,13 +57,13 @@ void game_client_tick(game_client& backend, float delta_time)
 {
 	if (backend.local_match != nullptr)
 	{
-        backend.match_time_ms += (ui32)(delta_time / 1000.f);
+        backend.match_time_ms += delta_time * 1000.f;
 
         // If in SP match, the client ticks it locally without relying on the server.
         if (backend.state.current == CLIENT_STATE::IN_MATCH_SP)
         {
             ui32 matchTickPeriodMS = 1000 / backend.local_match->start_params->tick_rate;
-            if (backend.match_last_tick_time_ms + matchTickPeriodMS > backend.match_time_ms)
+            if (backend.match_time_ms >= backend.match_last_tick_time_ms + matchTickPeriodMS)
             {
                 static_mem_arena<1024> localCommandsMem {};
                 match_tick_commands_builder tickCommandsBuilder { &localCommandsMem };
@@ -76,6 +76,10 @@ void game_client_tick(game_client& backend, float delta_time)
                 }
 
                 match_tick(*backend.local_match, *tickCommandsBuilder._tick_commands_start);
+
+                // The queued commands are consumed: start a fresh sequence.
+                backend.input.command_queue.clear();
+                ASSERT(backend.input.command_queue_builder.init());
 
                 backend.match_last_tick_time_ms = backend.match_time_ms;
             }
@@ -134,6 +138,8 @@ bool game_client_begin_match_with_params(game_client& backend, game_match_start_
     // Init owner and tile flags buffers to 0.
     ia_memzero(backend.render_state.tiles.owner_settlement_tiles_bitmap, tileCount * sizeof(ui16));
     ia_memzero(backend.render_state.tiles.tile_flags_bitmap, tileCount);
+
+    backend.placement_picks.count = 0;
 
     // Reset time measurements.
     backend.match_time_ms = 0;
