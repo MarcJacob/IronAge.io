@@ -148,7 +148,7 @@ bool game_server_match_slot_init(game_server& server, mem_arena& slot_mem, ui8 s
 	match_slot& slot = server.match_slots[slot_index];
 	if (slot.state != MATCH_SLOT_STATE::UNINITIALIZED)
 	{
-		server.logf("MATCH", LOG_ERROR, "Match slot index %d is already initialized (current state = %d).", slot_index, slot.state);
+		server.logf("MATCH", LOG_ERROR, "Match slot index %d is already initialized (current state = %d).", slot_index, (i32)slot.state);
 		return false;
 	}
 

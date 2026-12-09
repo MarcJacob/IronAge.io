@@ -6,8 +6,6 @@
 #define GAME_SERVER_PLATFORM_INCLUDED
 
 #include "core.h"
-#include "core/assert.h"
-#include "core/logging.h"
 #include "game_server_init_params.h"
 #include "game_server_resources.h"
 
@@ -167,6 +165,9 @@ struct game_server_program
     // Pointer to game server implementation if init was successful.
     game_server* _game_server_ptr;
 
+    // Pointer to the game server platform implementation provided at last successful load.
+    game_server_platform* _platform_ptr;
+
     // Whether the program is currently loaded.
     bool _is_loaded;
 
@@ -177,16 +178,11 @@ struct game_server_program
      * General-purpose event func loaded from and called on the server module immediately after it gets (re)loaded.
      * Must be called for the Game Server code to function properly, and to load the rest of the program's functions.
      */
-    using load_program_fn = void (*)(game_server_program& program, 
-            _ASSERTION_HANDLER* assertion_handler,
-            _DEBUG_LOG_HANDLER* debug_log_handler);
-
-    inline void load(_ASSERTION_HANDLER* assertion_handler,
-            _DEBUG_LOG_HANDLER* debug_log_handler,
-            load_program_fn load_func) 
+    using load_program_fn = void (*)(game_server_program& program);
+    inline void load(load_program_fn load_func) 
     {
-        ASSERT(load_func != nullptr && assertion_handler != nullptr);
-        load_func(*this, assertion_handler, debug_log_handler);
+        ASSERT(load_func != nullptr);
+        load_func(*this);
 
         // Check that the Game Server program has filled in all the other functions of the program.
         ASSERT(    on_unload_func != nullptr
@@ -214,16 +210,16 @@ struct game_server_program
     }
 
     /**
-     * Initializes a new game server from the provided platform functions, giving it its memory footprint.
+     * Initializes a new game server from the platform functions provided on load, init parameters and a total allowable memory footprint.
      * If successful, returns pointer to the initialized server structure. 
      * Update over time using game_server_tick.
      */
-    game_server* (*init_func)(game_server_platform& platform, game_server_init_params& init_params, ui8* memory, ui64 memory_size);
-    inline bool init(game_server_platform& platform, game_server_init_params& init_params, ui8* memory, ui64 memory_size)
+    game_server* (*init_func)(game_server_program& program, game_server_init_params& init_params, ui8* memory, ui64 memory_size);
+    inline bool init(game_server_init_params& init_params, ui8* memory, ui64 memory_size)
     {
         ASSERT_MSG(init_func != nullptr, "No init function provided to Game Server Program. Was the server library loaded ?");
 
-        _game_server_ptr = init_func(platform, init_params, memory, memory_size);
+        _game_server_ptr = init_func(*this, init_params, memory, memory_size);
         return _game_server_ptr != nullptr;
     }
 

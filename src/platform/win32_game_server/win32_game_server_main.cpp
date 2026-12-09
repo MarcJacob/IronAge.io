@@ -1,10 +1,8 @@
 ﻿// win32_main.cpp : Defines the entry point for the Game Server application on the Win32 platform.
 
+#include "core.h"
+
 // Include Win32 common headers.
-#include "core/assert.h"
-#include "core/logging.h"
-#include "core/memory.h"
-#include "core/string.h"
 #include "game_server/game_server_resources.h"
 #include "win32_game_server_platform.h"
 
@@ -19,8 +17,6 @@
 #include <minwindef.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <signal.h>
-#include <wingdi.h>
 
 static constexpr ui64 GAME_SERVER_MEM_SIZE = GiB(3);
 static ia_string_view GAME_SERVER_RESOURCES_DIR = {};   // Filled in from first parameter. 
@@ -110,26 +106,6 @@ void win32_stdout(LOG_TYPE type, const ia_string_view& string)
 	LeaveCriticalSection(&CS_WIN32_STDOUT);
 }
 
-void win32_stdoutf(LOG_TYPE type, const ia_string_view& format, va_list va)
-{
-	EnterCriticalSection(&CS_WIN32_STDOUT);
-
-	char fmtScratch[256] = {};
-    char printScratch[1024];
-
-    ASSERT(format.length < 256); // @TODO(Marc): This entire crappy logging code needs to be re-designed. I'm tired of this.
-
-    memcpy(fmtScratch, format.view_str, format.length);
-    fmtScratch[format.length] = '\0';
-
-    vsnprintf_s(printScratch, sizeof(printScratch), format.length, fmtScratch, va);
-
-    win32_print_colored(stdout, GetStdHandle(STD_OUTPUT_HANDLE), type, printScratch);
-
-	LeaveCriticalSection(&CS_WIN32_STDOUT);
-}
-
-
 CRITICAL_SECTION CS_WIN32_STDERR;
 void win32_stderr(LOG_TYPE type, const char* buffer)
 {
@@ -210,7 +186,14 @@ void win32_logf(const char* component, const char* format, ...)
 	win32_log(component, LOG_NORMAL, msgBuff);
 }
 
-void win32_platform_log(game_server_platform& platform, LOG_TYPE type, const ia_string_view& msg)
+// Formats with ia_string_format_v (not the CRT's specifiers) and routes the result.
+static void win32_route_logf(LOG_TYPE type, const ia_string_view& format, va_list va)
+{
+	static_mem_arena<WIN32_LOG_BUFF_SIZE> formatMem;
+	win32_route_log(type, ia_string_format_v(format, &formatMem, va));
+}
+
+void win32_platform_log(game_server_platform& platform,LOG_TYPE type, const ia_string_view& msg)
 {
 	win32_route_log(type, msg);
 }
@@ -219,73 +202,43 @@ void win32_platform_logf(game_server_platform& platform, LOG_TYPE type, const ia
 {
 	va_list va;
 	va_start(va, format);
-
-	static_mem_arena<WIN32_LOG_BUFF_SIZE> formatMem;
-	ia_string msg = ia_string_format_v(format, &formatMem, va);
-
+	win32_route_logf(type, format, va);
 	va_end(va);
-
-	win32_route_log(type, msg);
 }
 
-// Assertion functions.
+// CORE PROGRAM SERVICES IMPLEMENTATION
 
-// Format the assertion message in a fixed stack buffer and go through the Win32 assert function. 
-void ASSERT_MSG_FUNC(const char* msg, const char* filename, ui32 line, ...)
+CORE_SERVICE_ASSERTION* _CORE_SERVICE_ASSERTION_PTR = nullptr;
+CORE_SERVICE_LOGGING* _CORE_SERVICE_LOGGING_PTR = nullptr;
+
+// Message printed unformatted: the assert macros don't forward arguments yet.
+static void win32_assert_msg(CORE_SERVICE_ASSERTION& service, const char* msg,const char* filename, ui32 line, ...)
 {
-	static const ui32 ASSERT_MSG_BUFF_COUNT = 1024;
+	char buff[WIN32_LOG_BUFF_SIZE];
+	_snprintf_s(buff, sizeof(buff), _TRUNCATE, "%s\nFILE: %s, LINE %u", msg, filename, line);
 
-	char assert_msg_buff[ASSERT_MSG_BUFF_COUNT];
-	ia_memset(assert_msg_buff, 0, sizeof(assert_msg_buff));
+	win32_log("ASSERT", LOG_ERROR, buff);
+	OutputDebugString(buff);
+}
 
+static void win32_assert_exit(CORE_SERVICE_ASSERTION& service)
+{
+	_assert_break();
+}
+
+static void win32_debug_msg(CORE_SERVICE_LOGGING& service, const ia_string_view& msg)
+{
+	win32_route_log(LOG_NORMAL, msg);
+}
+
+static void win32_debug_msgf(CORE_SERVICE_LOGGING& service, const ia_string_view& format, ...)
+{
 	va_list va;
-	va_start(va, line);
-	int charCount = vsprintf_s(assert_msg_buff, ASSERT_MSG_BUFF_COUNT, msg, va);
+	va_start(va, format);
+	win32_route_logf(LOG_NORMAL, format, va);
 	va_end(va);
-
-	win32_log("ASSERT", LOG_ERROR, assert_msg_buff);
-	OutputDebugString(assert_msg_buff);
-
-	ia_memset(assert_msg_buff, 0, sizeof(assert_msg_buff));
-	sprintf_s(assert_msg_buff, ASSERT_MSG_BUFF_COUNT, "FILE: %s, LINE %d", filename, line);
-
-	win32_log("ASSERT", LOG_ERROR, assert_msg_buff);
-	OutputDebugString(assert_msg_buff);
-
-    _assert_break();
-	raise(SIGABRT);
 }
 
-// Break into the debugger right here if one is attached, then raise SIGABRT.
-void ASSERT_EXIT_FUNC()
-{
-    win32_log("ASSERT", LOG_ERROR, "Assertion triggered. Ending program...");
-    OutputDebugString("Assertion triggered. Ending program...");
-
-    _assert_break();
-	raise(SIGABRT);
-}
-
-// Implementation of global assertion handler symbol declared in assert.h.
-_ASSERTION_HANDLER* _ASSERTION_HANDLER_PTR = nullptr;
-
-// Debug logging service
-
-void DEBUG_MSG_FUNC(const ia_string_view& msg)
-{
-    win32_stdout(LOG_TYPE::LOG_NORMAL, msg);
-}
-
-void DEBUG_MSGF_FUNC(const ia_string_view& format, ...)
-{
-    va_list va;
-    va_start(va, format);
-    win32_stdoutf(LOG_TYPE::LOG_NORMAL, format, va);
-    va_end(va);
-}
-
-// Implementation of global logging handler symbol declared in logging.h
-_DEBUG_LOG_HANDLER* _DEBUG_LOG_HANDLER_PTR = nullptr;
 // The "server resources" folder is GAME_SERVER_RESOURCES_DIR, defined by the build (see CMakeLists.txt).
 // Builds <resources dir>/<rel_path> into write_mem, followed by a null terminator right after the string's last character (not counted in its length),
 // so the result can be handed to platform calls as a C string through its _str.
@@ -670,11 +623,12 @@ void win32_reload_game_server_program()
     SERVER_PROGRAM_MODULE = LoadLibrary(dllFileNameBuilder.string._str);
     ASSERT_MSG(SERVER_PROGRAM_MODULE != NULL, "Failed to load Game Server DLL module.");
 
-    // Provide the Server Program structure with the load function and let it do the rest.
+    // Provide the Server Program structure with the load function & platform implementation, and let it do the rest.
     game_server_program::load_program_fn load_program_func = (game_server_program::load_program_fn)GetProcAddress(SERVER_PROGRAM_MODULE, "game_server_load_program");
     ASSERT_MSG(load_program_func != nullptr, "Failed to load function from Game Server DLL.");
 
-    SERVER_PROGRAM.load(_ASSERTION_HANDLER_PTR, _DEBUG_LOG_HANDLER_PTR, load_program_func);
+    SERVER_PROGRAM._platform_ptr = &WIN32_PLATFORM;
+    SERVER_PROGRAM.load(load_program_func);
     win32_log("", LOG_SUCCESS, "Game Server Program loaded successfully.");
 }
 
@@ -778,29 +732,23 @@ void win32_parse_startup_args(int argc, char** argv, win32_startup_args& out_arg
 
 // Main entry point.
 int main(int argc, char** argv)
-{	
-    // Declare & Build the Assertion & Debug logging Handlers.
-    _ASSERTION_HANDLER WIN32_ASSERTION_HANDLER = {
-        ASSERT_EXIT_FUNC,
-        ASSERT_MSG_FUNC,
-    };
-    _ASSERTION_HANDLER_PTR = &WIN32_ASSERTION_HANDLER;
+{
+	// Init logging critical sections.
+	InitializeCriticalSection(&CS_WIN32_STDOUT);
+	InitializeCriticalSection(&CS_WIN32_STDERR);
 
-    _DEBUG_LOG_HANDLER WIN32_DEBUG_LOG_HANDLER = {
-        DEBUG_MSG_FUNC,
-        DEBUG_MSGF_FUNC
-    };
-    _DEBUG_LOG_HANDLER_PTR = &WIN32_DEBUG_LOG_HANDLER;
+	// Bind the core program services for this module. Asserts and debug logs need the critical sections above.
+	static CORE_SERVICE_ASSERTION assertionService = { win32_assert_exit, win32_assert_msg };
+	static CORE_SERVICE_LOGGING loggingService = { win32_debug_msg, win32_debug_msgf };
+	_CORE_SERVICE_ASSERTION_PTR = &assertionService;
+	_CORE_SERVICE_LOGGING_PTR = &loggingService;
+	ASSERT(CORE_SERVICES_INITIALIZED());
 
     // Register console signal handling.
 	if (!SetConsoleCtrlHandler(win32_console_ctrl_handler, TRUE))
 	{
 		win32_logf("", LOG_WARNING, "Failed to register console control handler. Error code = %d", GetLastError());
 	}
-
-	// Init logging critical sections.
-	InitializeCriticalSection(&CS_WIN32_STDOUT);
-	InitializeCriticalSection(&CS_WIN32_STDERR);
 
     // Parse startup args.
     win32_startup_args startupArgs = {};
@@ -847,7 +795,7 @@ int main(int argc, char** argv)
     ASSERT_MSG(SERVER_PROGRAM._is_loaded, "Failed to load server program.");
 
 	win32_logf("", "Initializing Game Server...\n");
-	SERVER_PROGRAM.is_running = SERVER_PROGRAM.init(WIN32_PLATFORM, server_init_params, game_server_mem, GAME_SERVER_MEM_SIZE);
+	SERVER_PROGRAM.is_running = SERVER_PROGRAM.init(server_init_params, game_server_mem, GAME_SERVER_MEM_SIZE);
 	if (!SERVER_PROGRAM.is_running)
 	{
 		win32_log("", LOG_TYPE::LOG_ERROR, "Failed to initialize Game Server. Aborting...");

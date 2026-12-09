@@ -2,7 +2,6 @@
 // src/platform/wasm_client_main.cpp for the WASM export wrappers that drive this from JS.
 
 #include "core.h"
-#include "core/memory.h"
 #include "game_client/game_client_backend.h"
 
 #include "game_client.h"

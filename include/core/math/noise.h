@@ -5,7 +5,7 @@
 #define NOISE_INCLUDED
 
 #include "../std_types.h"
-#include "../assert.h"
+#include "../program_services.h"
 #include "numerical.h"
 
 // Integer hash with good avalanche (lowbias32). Same input always gives the same output on every machine.

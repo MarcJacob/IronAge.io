@@ -6,8 +6,6 @@
 #include "core.h"
 
 // Only functions marked WASM_EXPORT are exported (build uses -fvisibility=hidden).
-#include "core/assert.h"
-#include "core/logging.h"
 #include "game_common/match/world/world_state.h"
 #define WASM_EXPORT extern "C" __attribute__((visibility("default")))
 
@@ -19,8 +17,8 @@ class game_client;
 // web_client_start() explicitly zeroes this via `WEB_CLIENT = {};` instead.
 struct web_client_state
 {
-    _ASSERTION_HANDLER assertion_handler;
-    _DEBUG_LOG_HANDLER debug_log_handler;
+    CORE_SERVICE_ASSERTION assertion_service;
+    CORE_SERVICE_LOGGING logging_service;
 
 	mem_arena backend_memory;
 	game_client* backend;

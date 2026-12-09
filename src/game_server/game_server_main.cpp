@@ -4,7 +4,6 @@
 // Main "chaining" of game server platform and game server internals.
 
 #include "core.h"
-#include "core/logging.h"
 #include "game_server/game_server_platform.h"
 #include "game_server.h"
 
@@ -154,7 +153,7 @@ void game_server_tick_game_client(game_server& server, game_server_client& clien
 
         if (totalSize == 0 || readIndex + totalSize > receivedBytes)
         {
-            server.logf("CLIENTS", LOG_ERROR, "Received corrupted Game Message on client handle %d. Dropping the rest of the buffer...", client.handle);
+            server.logf("CLIENTS", LOG_ERROR, "Received corrupted Game Message on client handle %d. Dropping the rest of the buffer...", client.handle.value);
             break;
         }
         readIndex += totalSize;
@@ -223,31 +222,85 @@ static constexpr ui64 GAME_SERVER_MIN_MEMORY = GiB(2); // Minimum memory the pla
 
 #define GAME_SERVER_PROGRAM_EXPORT extern "C" __declspec(dllexport)
 
-// Implementation of global assertion handler declared in assert.h
-// Set by whoever loads the program.
-_ASSERTION_HANDLER* _ASSERTION_HANDLER_PTR = nullptr;
+// CORE PROGRAM SERVICES IMPLEMENTATION
 
-// Implementation of global debug logging handler declared in logging.g
-// Set by whoever loads the program.
-_DEBUG_LOG_HANDLER* _DEBUG_LOG_HANDLER_PTR = nullptr;
+CORE_SERVICE_ASSERTION* _CORE_SERVICE_ASSERTION_PTR = nullptr;
+CORE_SERVICE_LOGGING* _CORE_SERVICE_LOGGING_PTR = nullptr;
 
-GAME_SERVER_PROGRAM_EXPORT game_server* game_server_init(game_server_platform& platform, game_server_init_params& init_params, ui8* memory, ui64 memory_size);
+// Both services output through the platform.
+struct game_server_assertion_service : CORE_SERVICE_ASSERTION
+{
+    game_server_platform* platform;
+};
+
+struct game_server_logging_service : CORE_SERVICE_LOGGING
+{
+    game_server_platform* platform;
+};
+
+// The message goes out as-is (the assert macros don't forward arguments yet) and never through the formatter,
+// which could assert again on it.
+static void game_server_assert_msg(CORE_SERVICE_ASSERTION& service, const char* msg, const char* filename, ui32 line, ...)
+{
+    game_server_platform& platform = *((game_server_assertion_service&)service).platform;
+    static_mem_arena<256> formatMem;
+
+    platform.log(LOG_ERROR, "GAME SERVER (ASSERT):");
+    platform.log(LOG_ERROR, msg);
+    platform.log(LOG_ERROR, ia_string_format("FILE: %s, LINE %u", &formatMem, filename, line));
+}
+
+static void game_server_assert_exit(CORE_SERVICE_ASSERTION& service)
+{
+    _assert_break();
+}
+
+static void game_server_debug_msg(CORE_SERVICE_LOGGING& service, const ia_string_view& msg)
+{
+    ((game_server_logging_service&)service).platform->log(LOG_NORMAL, msg);
+}
+
+static void game_server_debug_msgf(CORE_SERVICE_LOGGING& service, const ia_string_view& format, ...)
+{
+    static_mem_arena<KiB(1)> formatMem;
+
+    va_list va;
+    va_start(va, format);
+    ia_string msg = ia_string_format_v(format, &formatMem, va);
+    va_end(va);
+
+    ((game_server_logging_service&)service).platform->log(LOG_NORMAL, msg);
+}
+
+GAME_SERVER_PROGRAM_EXPORT game_server* game_server_init(game_server_program& program, game_server_init_params& init_params, ui8* memory, ui64 memory_size);
 GAME_SERVER_PROGRAM_EXPORT void game_server_tick(game_server& server, time_ms platform_time_ms);
 GAME_SERVER_PROGRAM_EXPORT void game_server_stop(game_server& server);
 
-GAME_SERVER_PROGRAM_EXPORT void game_server_load_program(game_server_program& program, 
-        _ASSERTION_HANDLER* assertion_handler,
-        _DEBUG_LOG_HANDLER* debug_log_handler);
+GAME_SERVER_PROGRAM_EXPORT void game_server_load_program(game_server_program& program);
 GAME_SERVER_PROGRAM_EXPORT void game_server_on_program_unloaded();
 
 // Called by platform anytime the server program is loaded, independently of whether the server
 // has been initialized before.
-GAME_SERVER_PROGRAM_EXPORT void game_server_load_program(game_server_program& program, 
-        _ASSERTION_HANDLER* assertion_handler,
-        _DEBUG_LOG_HANDLER* debug_log_handler)
+GAME_SERVER_PROGRAM_EXPORT void game_server_load_program(game_server_program& program)
 {
-    _ASSERTION_HANDLER_PTR = assertion_handler;
-    _DEBUG_LOG_HANDLER_PTR = debug_log_handler;
+    // Create core program services.
+
+    ASSERT(program._platform_ptr != nullptr); // Services aren't bound yet: this one only traps.
+
+    static game_server_assertion_service ASSERTION_SERVICE;
+    ASSERTION_SERVICE.ASSERT_EXIT_FUNC = game_server_assert_exit;
+    ASSERTION_SERVICE.ASSERT_MSG_FUNC = game_server_assert_msg;
+    ASSERTION_SERVICE.platform = program._platform_ptr;
+    _CORE_SERVICE_ASSERTION_PTR = &ASSERTION_SERVICE;
+
+    static game_server_logging_service LOGGING_SERVICE;
+    LOGGING_SERVICE.DEBUG_MSG_FUNC = game_server_debug_msg;
+    LOGGING_SERVICE.DEBUG_MSGF_FUNC = game_server_debug_msgf;
+    LOGGING_SERVICE.platform = program._platform_ptr;
+    _CORE_SERVICE_LOGGING_PTR = &LOGGING_SERVICE;
+
+    // Ensure all necessary services have been properly implemented.
+    ASSERT(CORE_SERVICES_INITIALIZED());
 
     // Fill in program.
     program.init_func = game_server_init;
@@ -283,20 +336,20 @@ static void game_server_discover_resources(game_server& server)
 	}
 }
 
-GAME_SERVER_PROGRAM_EXPORT game_server* game_server_init(game_server_platform& platform, game_server_init_params& init_params, ui8* memory, ui64 memory_size)
+GAME_SERVER_PROGRAM_EXPORT game_server* game_server_init(game_server_program& program, game_server_init_params& init_params, ui8* memory, ui64 memory_size)
 {
 	ASSERT_MSG(memory != nullptr && memory_size > GAME_SERVER_MIN_MEMORY, "Game server requires at least %d bytes of memory !", GAME_SERVER_MIN_MEMORY);
 
 	// Check init params.
 	if (init_params.match_slot_count == 0)
 	{
-		platform.log(LOG_ERROR, "Game Server requires at least one match slot to function. Aborting.");
+		program._platform_ptr->log(LOG_ERROR, "Game Server requires at least one match slot to function. Aborting.");
 		return nullptr;
 	}
 
 	// Allocate and initialize new game server at the start of memory.
 	game_server* newServer = (game_server*)memory;
-	newServer->platform = &platform;
+	newServer->platform = program._platform_ptr;
 	newServer->init_params = init_params;
 
 	// Create main arena allocator for the server. 

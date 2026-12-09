@@ -4,7 +4,7 @@
 #define RANDOM_INCLUDED
 
 #include "../std_types.h"
-#include "../assert.h"
+#include "../program_services.h"
 
 #include "vec2.h"
 #include "numerical.h"

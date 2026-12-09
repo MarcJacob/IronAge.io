@@ -72,7 +72,7 @@ void web_server_http_serve_content(game_server& server, web_server_client& web_c
 
 	headBuilder.push_back_format("HTTP/1.1 %s\r\n", status);
 	headBuilder.push_back_format("Content-Type: %s\r\n", content_type);
-	headBuilder.push_back_format("Content-Length: %ud\r\n", content_size);
+	headBuilder.push_back_format("Content-Length: %u\r\n", content_size);
 	headBuilder.push_back_format("Cache-Control: no-cache\r\n\r\n"); // Dev server: always re-fetch after a redeploy.
 
 	// Flag the http client as being responded to with the appropriate head & body sizes.

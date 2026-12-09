@@ -85,6 +85,7 @@ work to a line or two.
        command to a client modal control scheme. (`command_wiring_simplification`)
      - [DONE] Reorganize world simulation code: one implementation file per system / category, helper
        headers per theme. (`world_sim_reorganization`)
+   - [WIP] Program services: development feedback and measurements. (`program_services`)
    - Alpha features, in this order, after the preparation: `basic_world_economy`
      (time system, wealth / treasury, buildings, trade), `alpha_troops_recruitment` (war economy),
      `alpha_war_extensions`, `alpha_diplomacy_chat`, `alpha_vassalization`,

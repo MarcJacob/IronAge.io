@@ -5,8 +5,6 @@
 
 #include "core.h"
 
-#include "core/assert.h"
-#include "core/logging.h"
 #include "game_client/game_client_backend.h"
 #include "game_common/match/world/world.h"
 #include "web_game_client.h"
@@ -25,26 +23,29 @@ web_client_state WEB_CLIENT;
 static constexpr ui64 CLIENT_MEMORY_SIZE = MiB(256); // @TEMP(Marc): Generous amount of memory.
 ui8 CLIENT_MEMORY_BLOCK[CLIENT_MEMORY_SIZE];
 
-// Platform implementation of the core assertion functions: no way to report a message here, so just trap.
-void ASSERT_EXIT_FUNC() { __builtin_trap(); }
-void ASSERT_MSG_FUNC(const char* assertMsg, const char* filename, ui32 line, ...) { __builtin_trap(); }
-_ASSERTION_HANDLER* _ASSERTION_HANDLER_PTR;
+// CORE PROGRAM SERVICES IMPLEMENTATION
+// @TODO(Marc): Figure out way to report assert and debug messages in browser dev console.
 
-// Platform implementation of the debug logging service.
-void DEBUG_LOG_FUNC(const ia_string_view& msg) { } // @TODO(Marc): Figure out way to report debug messages in browser dev console.
-_DEBUG_LOG_HANDLER* _DEBUG_LOG_HANDLER_PTR;
+CORE_SERVICE_ASSERTION* _CORE_SERVICE_ASSERTION_PTR;
+CORE_SERVICE_LOGGING* _CORE_SERVICE_LOGGING_PTR;
+
+static void web_assert_msg(CORE_SERVICE_ASSERTION& service, const char* msg, const char* filename, ui32 line, ...) { }
+static void web_assert_exit(CORE_SERVICE_ASSERTION& service) { _assert_break(); }
+static void web_debug_msg(CORE_SERVICE_LOGGING& service, const ia_string_view& msg) { }
+static void web_debug_msgf(CORE_SERVICE_LOGGING& service, const ia_string_view& format, ...) { }
 
 WASM_EXPORT bool web_client_start()
 {
     WEB_CLIENT = {};
 
-    // Define assertion handler.
-    WEB_CLIENT.assertion_handler.ASSERT_EXIT_FUNC = ASSERT_EXIT_FUNC;
-    WEB_CLIENT.assertion_handler.ASSERT_MSG_FUNC = ASSERT_MSG_FUNC;
-    _ASSERTION_HANDLER_PTR = &WEB_CLIENT.assertion_handler;
+    // Bind the core program services. Wasm memory persists across exported calls, so once is enough.
+    WEB_CLIENT.assertion_service = { web_assert_exit, web_assert_msg };
+    _CORE_SERVICE_ASSERTION_PTR = &WEB_CLIENT.assertion_service;
 
-    // Define debug logging handler.
-    WEB_CLIENT.debug_log_handler.DEBUG_MSG_FUNC = DEBUG_LOG_FUNC;
+    WEB_CLIENT.logging_service = { web_debug_msg, web_debug_msgf };
+    _CORE_SERVICE_LOGGING_PTR = &WEB_CLIENT.logging_service;
+
+    ASSERT(CORE_SERVICES_INITIALIZED());
 
 	// Initialize backend.
 	WEB_CLIENT.backend_memory = mem_arena_create(CLIENT_MEMORY_BLOCK, CLIENT_MEMORY_SIZE);

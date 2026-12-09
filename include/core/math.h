@@ -6,10 +6,6 @@
 #ifndef CORE_MATH_INCLUDED
 #define CORE_MATH_INCLUDED
 
-#include "assert.h"
-#include "std_types.h"
-#include "memory.h"
-
 // Sub-objects
 #include "math/numerical.h"
 #include "math/vec2.h"

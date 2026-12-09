@@ -5,7 +5,8 @@
 #define CORE_C_STRING_INCLUDED
 
 #include "std_types.h"
-#include "assert.h"
+
+#include "program_services.h"
 
 // Returns true if the two strings are strictly equal.
 static bool ia_str_equal(const char* a, const char* b)

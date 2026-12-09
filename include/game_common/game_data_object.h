@@ -244,7 +244,7 @@ inline void stuff_get_prop_names_list(ia_string_builder& str_builder)
         const GAME_DATA_PROP_DEF* prop = gdo.get_property_def(propIndex);
         ASSERT_MSG(prop != nullptr, "Invalid property name ! Index = %hu", propIndex);
 
-        str_builder.push_back_format("[%cs] = %d", prop->name, gdo.access_property_val<i32>(*prop));
+        str_builder.push_back_format("[%s] = %d", prop->name, gdo.access_property_val<i32>(*prop));
         str_builder.push_back('\n');
     }
 }

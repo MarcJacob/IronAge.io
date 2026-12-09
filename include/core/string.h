@@ -4,11 +4,11 @@
 #ifndef CORE_STRING_INCLUDED
 #define CORE_STRING_INCLUDED
 
-#include "assert.h"
 #include "cstring.h"
-
 #include "memory.h"
 #include "math.h"
+
+#include "program_services.h"
 
 // Need to get va_list intrinsics depending on compiler.
 // TODO(Marc): It'd probably be useful to get more explicit macros about which compiler is in use or even which specific project we're compiling at some point.
@@ -295,7 +295,45 @@ static ui32 ia_string_append(ia_static_string<Capacity>& string, const ia_string
 
 
 static ia_string ia_string_format_v(const ia_string_view& format, mem_arena* write_mem, va_list va_args);
-static ia_string ia_string_format(const ia_string_view& format, mem_arena* write_mem, ...);
+
+// A formatting argument along with its type, built implicitly from the values passed to ia_string_format.
+// Passing a type with no constructor here is a compile error.
+struct ia_format_arg
+{
+	enum { SIGNED, UNSIGNED, STRING } type;
+	ui64 integer; // SIGNED values are stored in two's complement.
+	ia_string_view string;
+
+	ia_format_arg(char v) : type(SIGNED), integer((ui64)v) {}
+	ia_format_arg(signed char v) : type(SIGNED), integer((ui64)v) {}
+	ia_format_arg(short v) : type(SIGNED), integer((ui64)v) {}
+	ia_format_arg(int v) : type(SIGNED), integer((ui64)v) {}
+	ia_format_arg(long v) : type(SIGNED), integer((ui64)v) {}
+	ia_format_arg(long long v) : type(SIGNED), integer((ui64)v) {}
+
+	ia_format_arg(unsigned char v) : type(UNSIGNED), integer(v) {}
+	ia_format_arg(unsigned short v) : type(UNSIGNED), integer(v) {}
+	ia_format_arg(unsigned int v) : type(UNSIGNED), integer(v) {}
+	ia_format_arg(unsigned long v) : type(UNSIGNED), integer(v) {}
+	ia_format_arg(unsigned long long v) : type(UNSIGNED), integer(v) {}
+
+	ia_format_arg(const char* v) : type(STRING), integer(0), string(v) {}
+	ia_format_arg(const ia_string_view& v) : type(STRING), integer(0), string(v) {}
+	ia_format_arg(const ia_string& v) : type(STRING), integer(0), string(v._str, v.length) {}
+	template<ui32 Capacity>
+	ia_format_arg(const ia_static_string<Capacity>& v) : type(STRING), integer(0), string(v._str, v.length) {}
+};
+
+static ia_string ia_string_format_args(const ia_string_view& format, mem_arena* write_mem, const ia_format_arg* args, ui32 arg_count);
+
+// Creates a new string made up of the format string and the formatted parameters.
+// %s, %d, %i and %u (with optional l / h) each take the next argument, which is printed according to its own type. %% prints '%'.
+template<typename... args_types>
+static ia_string ia_string_format(const ia_string_view& format, mem_arena* write_mem, const args_types&... args)
+{
+	const ia_format_arg argList[] = { args..., 0 }; // Trailing 0 so the array isn't empty without arguments.
+	return ia_string_format_args(format, write_mem, argList, sizeof...(args));
+}
 
 // Wrapper for a string being built and the target memory arena.
 // Passed for brevity in most string editing functions that involve changing the string's capacity.
@@ -351,7 +389,8 @@ struct ia_string_builder
 		string._str[string.length++] = character;
 	}
 
-	inline void push_back_format(const ia_string_view& format, ...)
+	template<typename... args_types>
+	inline void push_back_format(const ia_string_view& format, const args_types&... args)
 	{
 		// Make sure capacity is no greater than length.
 		if (string._capacity > string.length)
@@ -362,10 +401,7 @@ struct ia_string_builder
 			string._capacity = string.length;
 		}
 
-		va_list va_args;
-		va_start(va_args, format);
-		ia_string pushed = ia_string_format_v(format, _mem, va_args);
-		va_end(va_args);
+		ia_string pushed = ia_string_format(format, _mem, args...);
 
 		// Can simply increase length to encompass pushed string.
 		string._capacity += pushed._capacity;
@@ -823,14 +859,53 @@ static ia_string ia_string_format_v(const ia_string_view& format, mem_arena* wri
 	return result.string;
 }
 
-static ia_string ia_string_format(const ia_string_view& format, mem_arena* write_mem, ...)
+static ia_string ia_string_format_args(const ia_string_view& format, mem_arena* write_mem, const ia_format_arg* args, ui32 arg_count)
 {
-	va_list va_args;
-	va_start(va_args, write_mem);
-	ia_string res = ia_string_format_v(format, write_mem, va_args);
-	va_end(va_args);
+	if (format.length == 0) return {};
 
-	return res;
+	ia_string_builder result(write_mem);
+
+	ui32 argIndex = 0;
+	ui32 readCursor = 0;
+	while (readCursor < format.length)
+	{
+		ia_string_view toNextSpecial = ia_string_get_until(ia_string_view(format.view_str + readCursor, format.length - readCursor), '%');
+		readCursor += toNextSpecial.length;
+
+		result.push_back(toNextSpecial);
+		if (readCursor == format.length) break;
+
+		// Skip the '%' and length modifiers: the argument already knows its size.
+		readCursor++;
+		while (readCursor < format.length && (format[readCursor] == 'l' || format[readCursor] == 'h')) readCursor++;
+
+		char conversion = readCursor < format.length ? format[readCursor] : '\0';
+		readCursor++;
+
+		if (conversion == '%')
+		{
+			result.push_back('%');
+			continue;
+		}
+
+		bool isSupported = conversion == 's' || conversion == 'd' || conversion == 'i' || conversion == 'u';
+		ASSERT_MSG(isSupported, "Unsupported format specifier.");
+		ASSERT_MSG(argIndex < arg_count, "Not enough arguments for format string.");
+
+		const ia_format_arg& arg = args[argIndex++];
+		if (arg.type == ia_format_arg::STRING)
+		{
+			result.push_back(arg.string);
+			continue;
+		}
+
+		static_mem_arena<256> scratch;
+		result.push_back(arg.type == ia_format_arg::SIGNED
+			? ia_string_from_integer(scratch, (i64)arg.integer)
+			: ia_string_from_integer(scratch, arg.integer));
+	}
+
+	return result.string;
 }
 
 #endif // CORE_STRING_INCLUDED
