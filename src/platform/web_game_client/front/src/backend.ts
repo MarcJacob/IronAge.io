@@ -246,11 +246,25 @@ let CLIENT_BACKEND: ClientExports;
 
 export let LAST_RENDER_STATE: RenderState | null = null;
 
+// Functions the wasm backend imports. Their text isn't null-terminated.
+function read_backend_string(offset: number, length: number): string
+{
+    return new TextDecoder().decode(new Uint8Array(CLIENT_BACKEND.memory.buffer, offset, length));
+}
+
+const BACKEND_IMPORTS = {
+    env: {
+        web_log: (text: number, length: number) => console.log(read_backend_string(text, length)),
+        web_log_warning: (text: number, length: number) => console.warn(read_backend_string(text, length)),
+        web_log_error: (text: number, length: number) => console.error(read_backend_string(text, length)),
+    },
+};
+
 // Loads and instantiates the client backend. Rejects if loading fails.
 export async function load(wasm_url: string)
 {
     console.log("Loading backend...");
-    const result = await WebAssembly.instantiateStreaming(fetch(wasm_url), {});
+    const result = await WebAssembly.instantiateStreaming(fetch(wasm_url), BACKEND_IMPORTS);
     CLIENT_BACKEND = result.instance.exports as ClientExports;
 }
 

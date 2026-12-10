@@ -40,8 +40,6 @@ ui64 win32_get_entropy(game_server_platform& platform)
 	return ((ui64)wallClock.dwLowDateTime | ((ui64)wallClock.dwHighDateTime << 32)) ^ (ui64)counter.QuadPart;
 }
 
-static constexpr ui32 WIN32_LOG_BUFF_SIZE = 1024;
-
 // Console color for a log type. 0 = leave the console's current color.
 static WORD win32_log_color(LOG_TYPE type)
 {
@@ -146,46 +144,6 @@ static void win32_route_log(LOG_TYPE type, const ia_string_view& string)
 	}
 }
 
-void win32_log(const char* component, LOG_TYPE type, const char* msg)
-{
-	char logBuff[WIN32_LOG_BUFF_SIZE + 64];
-
-	if (component != nullptr && component[0] != '\0')
-	{
-		_snprintf_s(logBuff, sizeof(logBuff), _TRUNCATE, "WIN32 (%s): %s", component, msg);
-	}
-	else
-	{
-		_snprintf_s(logBuff, sizeof(logBuff), _TRUNCATE, "WIN32: %s", msg);
-	}
-
-	win32_route_log(type, logBuff);
-}
-
-void win32_logf(const char* component, LOG_TYPE type, const char* format, ...)
-{
-	char msgBuff[WIN32_LOG_BUFF_SIZE];
-
-	va_list va;
-	va_start(va, format);
-	_vsnprintf_s(msgBuff, sizeof(msgBuff), _TRUNCATE, format, va);
-	va_end(va);
-
-	win32_log(component, type, msgBuff);
-}
-
-void win32_logf(const char* component, const char* format, ...)
-{
-	char msgBuff[WIN32_LOG_BUFF_SIZE];
-
-	va_list va;
-	va_start(va, format);
-	_vsnprintf_s(msgBuff, sizeof(msgBuff), _TRUNCATE, format, va);
-	va_end(va);
-
-	win32_log(component, LOG_NORMAL, msgBuff);
-}
-
 void win32_platform_log(game_server_platform& platform,LOG_TYPE type, const ia_string_view& msg)
 {
 	win32_route_log(type, msg);
@@ -196,14 +154,21 @@ void win32_platform_log(game_server_platform& platform,LOG_TYPE type, const ia_s
 CORE_SERVICE_ASSERTION* _CORE_SERVICE_ASSERTION_PTR = nullptr;
 CORE_SERVICE_LOGGING* _CORE_SERVICE_LOGGING_PTR = nullptr;
 
-// Message printed unformatted: the assert macros don't forward arguments yet.
-static void win32_assert_msg(CORE_SERVICE_ASSERTION& service, const char* msg,const char* filename, ui32 line, ...)
+// The message goes out as-is (the assert macros don't forward arguments yet) and never through the formatter,
+// which could assert again on it.
+static void win32_assert_msg(CORE_SERVICE_ASSERTION& service, const char* msg, const char* filename, ui32 line, ...)
 {
-	char buff[WIN32_LOG_BUFF_SIZE];
-	_snprintf_s(buff, sizeof(buff), _TRUNCATE, "%s\nFILE: %s, LINE %u", msg, filename, line);
+	static_mem_arena<512> locationMem;
+	ia_string_builder location(&locationMem);
+	location.push_back_format("\nFILE: %s, LINE %u", filename, line);
+	location.push_back('\0');
 
-	win32_log("ASSERT", LOG_ERROR, buff);
-	OutputDebugString(buff);
+	win32_stderr(LOG_ERROR, "WIN32: ASSERT:");
+	win32_stderr(LOG_ERROR, msg);
+	win32_stderr(LOG_ERROR, location.string._str + 1); // Skip the newline, only meant for the debugger output.
+
+	OutputDebugString(msg);
+	OutputDebugString(location.string._str);
 }
 
 static void win32_assert_exit(CORE_SERVICE_ASSERTION& service)
@@ -411,7 +376,7 @@ static BOOL WINAPI win32_console_ctrl_handler(DWORD ctrl_type)
 		  
 		  if (WIN32_PLATFORM.initialized)
 		  {
-			  win32_log("SIGNAL", LOG_WARNING, "!! SHUTDOWN SIGNAL RECEIVED !!");
+			  LOG(LOG_WARNING, "SIGNAL: !! SHUTDOWN SIGNAL RECEIVED !!");
 			  WIN32_PLATFORM.shutdown(1);
 
 			  // Windows kills the process as soon as this handler returns for these events (or after ~5s).
@@ -492,7 +457,7 @@ static void win32_delete_hot_reload_temp()
 
             if (!DeleteFile(pathBuilder.string._str))
             {
-                win32_logf("", LOG_WARNING, "Failed to delete \"%s\" from Hot Reload temp directory. Error = %d", pathBuilder.string._str, GetLastError());
+                LOGF(LOG_WARNING, "Failed to delete \"%s\" from Hot Reload temp directory. Error = %d", pathBuilder.string._str, GetLastError());
             }
         } while (FindNextFile(findHandle, &findData));
         FindClose(findHandle);
@@ -500,7 +465,7 @@ static void win32_delete_hot_reload_temp()
 
     if (!RemoveDirectory("./HOT_RELOAD_TEMP") && GetLastError() != ERROR_FILE_NOT_FOUND && GetLastError() != ERROR_PATH_NOT_FOUND)
     {
-        win32_logf("", LOG_WARNING, "Failed to remove Hot Reload temp directory. Error = %d", GetLastError());
+        LOGF(LOG_WARNING, "Failed to remove Hot Reload temp directory. Error = %d", GetLastError());
     }
 }
 
@@ -512,7 +477,7 @@ static void win32_unload_game_server_program()
         return;
     }
 
-    win32_log("Win32", "Unloading existing server program...");
+    LOG(LOG_NORMAL, "Unloading existing server program...");
     SERVER_PROGRAM.unload();
 
     FreeLibrary(SERVER_PROGRAM_MODULE);
@@ -529,7 +494,7 @@ void win32_reload_game_server_program()
     win32_unload_game_server_program();
 
     // Load Game Server dll. It is expected to live next to the executable. 
-    win32_logf("", "Loading Game Server program...");
+    LOG(LOG_NORMAL, "Loading Game Server program...");
 
     static_mem_arena<256> dllFileNameMem;
     dllFileNameMem.reset();
@@ -549,7 +514,7 @@ void win32_reload_game_server_program()
             CloseHandle(baseDLLFile);
 
             ui64 createTime64 = (ui64)createTime.dwLowDateTime | ((ui64)createTime.dwHighDateTime << 32);
-            win32_logf("", "Game Server reload. Creation times %llu -> %llu", SERVER_PROGRAM_FILE_CREATION_TIME, createTime64);
+            LOGF(LOG_NORMAL, "Game Server reload. Creation times %llu -> %llu", SERVER_PROGRAM_FILE_CREATION_TIME, createTime64);
             SERVER_PROGRAM_FILE_CREATION_TIME = createTime64;
         }
 
@@ -574,7 +539,7 @@ void win32_reload_game_server_program()
         ASSERT_MSG(copySuccess, "DLL file copy failed on hot reload. Base name = %s | Copy name = %s | Error Code = %d", 
                 SERVER_PROGRAM_FILENAME_BASE, dllFileNameBuilder.string._str, GetLastError());
 
-        win32_logf("", "Copied Game Server program DLL to \"%s\".", dllFileNameBuilder.string._str);
+        LOGF(LOG_NORMAL, "Copied Game Server program DLL to \"%s\".", dllFileNameBuilder.string._str);
 
         // Copy the PDB the same way, so the debugger holds the copy and never locks the one the linker writes.
         static_mem_arena<256> pdbFileNameMem;
@@ -590,7 +555,7 @@ void win32_reload_game_server_program()
         }
         else
         {
-            win32_logf("", LOG_WARNING, "PDB file copy failed on hot reload. Base name = %s | Copy name = %s | Error Code = %d",
+            LOGF(LOG_WARNING, "PDB file copy failed on hot reload. Base name = %s | Copy name = %s | Error Code = %d",
                     SERVER_PROGRAM_PDB_FILENAME_BASE, pdbFileNameBuilder.string._str, GetLastError());
         }
     }
@@ -606,7 +571,7 @@ void win32_reload_game_server_program()
 
     SERVER_PROGRAM._platform_ptr = &WIN32_PLATFORM;
     SERVER_PROGRAM.load(load_program_func);
-    win32_log("", LOG_SUCCESS, "Game Server Program loaded successfully.");
+    LOG(LOG_SUCCESS, "Game Server Program loaded successfully.");
 }
 
 // -------------------------------------
@@ -617,16 +582,16 @@ void win32_platform_shutdown()
 
 	if (SERVER_PROGRAM.is_running)
 	{
-		win32_log("", "Shutting down Game Server.");
+		LOG(LOG_NORMAL, "Shutting down Game Server.");
 		SERVER_PROGRAM.stop();
 	}
 
-	win32_log("", "Platform shutting down...");
+	LOG(LOG_NORMAL, "Platform shutting down...");
 
 	win32_net_stop(*WIN32_PLATFORM.net_component);
 	win32_net_free(*WIN32_PLATFORM.net_component);
 
-	win32_log("", LOG_SUCCESS, "Platform shutdown complete.");
+	LOG(LOG_SUCCESS, "Platform shutdown complete.");
 
     // The loaded DLL copy locks the temp folder: release it before deleting.
     win32_unload_game_server_program();
@@ -661,7 +626,7 @@ void win32_parse_startup_args(int argc, char** argv, win32_startup_args& out_arg
         if (argNameView.length == readStr.length)
         {
             // Invalid format, no '=' found to separate name and value.
-            win32_logf("CLA", LOG_WARNING, "Invalid argument '%s' ignored.", readStr._str);
+            LOGF(LOG_WARNING, "CLA: Invalid argument '%s' ignored.", readStr._str);
             continue;
         }
 
@@ -671,7 +636,7 @@ void win32_parse_startup_args(int argc, char** argv, win32_startup_args& out_arg
         if (argValueView.is_empty())
         {
             // Invalid format, no value found after '='.
-            win32_logf("CLA", LOG_WARNING, "Invalid argument '%s' ignored.", readStr._str);
+            LOGF(LOG_WARNING, "CLA: Invalid argument '%s' ignored.", readStr._str);
             continue;
         }
 
@@ -686,7 +651,7 @@ void win32_parse_startup_args(int argc, char** argv, win32_startup_args& out_arg
             ui16 outPort;
             if (!ia_string_to_integer(argValueView, outPort))
             {
-                win32_log("CLA", LOG_ERROR, "Failed to parse value of argument -port: not a number.");
+                LOG(LOG_ERROR, "CLA: Failed to parse value of argument -port: not a number.");
                 continue;
             }
 
@@ -697,7 +662,7 @@ void win32_parse_startup_args(int argc, char** argv, win32_startup_args& out_arg
             ui8 testMode;
             if (!ia_string_to_integer(argValueView, testMode))
             {
-                win32_log("CLA", LOG_ERROR, "Failed to parse value of argument -test_mode: not a number.");
+                LOG(LOG_ERROR, "CLA: Failed to parse value of argument -test_mode: not a number.");
                 continue;
             }
 
@@ -724,27 +689,27 @@ int main(int argc, char** argv)
     // Register console signal handling.
 	if (!SetConsoleCtrlHandler(win32_console_ctrl_handler, TRUE))
 	{
-		win32_logf("", LOG_WARNING, "Failed to register console control handler. Error code = %d", GetLastError());
+		LOGF(LOG_WARNING, "Failed to register console control handler. Error code = %d", GetLastError());
 	}
 
     // Parse startup args.
     win32_startup_args startupArgs = {};
     win32_parse_startup_args(argc, argv, startupArgs);
 
-	win32_log("", "Initializing IronAge.io Game Server.\nPlatform = Win32 x64\n");
+	LOG(LOG_NORMAL, "Initializing IronAge.io Game Server.\nPlatform = Win32 x64\n");
 
     if (startupArgs.RESOURCES_PATH.length == 0)
     {
         const char* RESOURCES_DIR_DEFAULT = "./game_server_resources/";
         GetFullPathName(RESOURCES_DIR_DEFAULT, sizeof(startupArgs.RESOURCES_PATH._str) - 1, startupArgs.RESOURCES_PATH._str, NULL);
     }
-    win32_logf("", "Server resources DIR path = %s", startupArgs.RESOURCES_PATH._str); // @TODO(Marc): Check that directory exists.
+    LOGF(LOG_NORMAL, "Server resources DIR path = %s", startupArgs.RESOURCES_PATH._str); // @TODO(Marc): Check that directory exists.
 
     GAME_SERVER_RESOURCES_DIR = startupArgs.RESOURCES_PATH._str; // The buffer will outlive any usage of this variable.
 
 	// Initialize win32 platform structure.
 
-	win32_logf("", "Allocating Game Server memory. Memory size = %llu bytes", GAME_SERVER_MEM_SIZE);
+	LOGF(LOG_NORMAL, "Allocating Game Server memory. Memory size = %llu bytes", GAME_SERVER_MEM_SIZE);
 
 	win32_platform_init(startupArgs);
 	ASSERT(WIN32_PLATFORM.initialized);
@@ -771,18 +736,18 @@ int main(int argc, char** argv)
     win32_reload_game_server_program();
     ASSERT_MSG(SERVER_PROGRAM._is_loaded, "Failed to load server program.");
 
-	win32_logf("", "Initializing Game Server...\n");
+	LOG(LOG_NORMAL, "Initializing Game Server...\n");
 	SERVER_PROGRAM.is_running = SERVER_PROGRAM.init(server_init_params, game_server_mem, GAME_SERVER_MEM_SIZE);
 	if (!SERVER_PROGRAM.is_running)
 	{
-		win32_log("", LOG_TYPE::LOG_ERROR, "Failed to initialize Game Server. Aborting...");
+		LOG(LOG_ERROR, "Failed to initialize Game Server. Aborting...");
 		win32_platform_shutdown();
 		return 1;
 	}
 
-	win32_log("", LOG_SUCCESS, "Game Server initialized.");
+	LOG(LOG_SUCCESS, "Game Server initialized.");
 
-	win32_log("", "Starting main tick loop.\n");
+	LOG(LOG_NORMAL, "Starting main tick loop.\n");
 
 	// Main loop: measure the time elapsed since the previous iteration and hand it to the server.
 	LARGE_INTEGER counter_frequency;
@@ -802,7 +767,7 @@ int main(int argc, char** argv)
 		}
 		else
 		{
-			win32_log("", LOG_ERROR, "Net Component has stopped unexpectedly. Shutting down.");
+			LOG(LOG_ERROR, "Net Component has stopped unexpectedly. Shutting down.");
 			win32_platform_shutdown();
 			return 1;
 		}

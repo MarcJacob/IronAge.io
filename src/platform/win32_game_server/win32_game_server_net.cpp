@@ -3,14 +3,6 @@
 #include "win32_game_server_platform.h"
 #include <WinSock2.h>
 
-// Net component logging: goes through the Win32 platform logging under the "NET" component.
-static inline void net_log(LOG_TYPE type, const char* msg) { win32_log("NET", type, msg); }
-static inline void net_log(const char* msg) { win32_log("NET", msg); }
-template<typename... args_types>
-static void net_logf(LOG_TYPE type, const char* format, args_types... args) { win32_logf("NET", type, format, args...); }
-template<typename... args_types>
-static void net_logf(const char* format, args_types... args) { win32_logf("NET", format, args...); }
-
 // Defines an active connection from the platform's perspective.
 // A connection is considered "active" when:
 // - Peer is still connected
@@ -150,7 +142,7 @@ SOCKET create_listen_socket(ui16 in_listen_port, ui16& out_listen_port)
 	SOCKET listenSocket = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
 	if (listenSocket == INVALID_SOCKET)
 	{
-		net_log(LOG_ERROR, "Failed to create listen server socket.");
+		LOG(LOG_ERROR, "NET: Failed to create listen server socket.");
 		return INVALID_SOCKET;
 	}
 
@@ -163,14 +155,14 @@ SOCKET create_listen_socket(ui16 in_listen_port, ui16& out_listen_port)
 
 	if (bind(listenSocket, (sockaddr*)&bind_addr, sizeof(sockaddr_in)) == SOCKET_ERROR)
 	{
-		net_logf(LOG_ERROR, "Failed to bind listen server socket. WSA error = %d", WSAGetLastError());
+		LOGF(LOG_ERROR, "NET: Failed to bind listen server socket. WSA error = %d", WSAGetLastError());
 		closesocket(listenSocket);
 		return INVALID_SOCKET;
 	}
 
 	if (listen(listenSocket, 256) == SOCKET_ERROR)
 	{
-		net_logf(LOG_ERROR, "Failed to start listening on listen server socket. WSA error = %d", WSAGetLastError());
+		LOGF(LOG_ERROR, "NET: Failed to start listening on listen server socket. WSA error = %d", WSAGetLastError());
 		closesocket(listenSocket);
 		return INVALID_SOCKET;
 	}
@@ -180,7 +172,7 @@ SOCKET create_listen_socket(ui16 in_listen_port, ui16& out_listen_port)
 
 win32_net_component* win32_net_start(const win32_startup_args& startup_args)
 {
-	net_log("Starting net component...");
+	LOG(LOG_NORMAL, "NET: Starting net component...");
 
 	// Allocate component memory directly from the OS.
 	ui8* component_mem = (ui8*)VirtualAlloc(NULL, NET_COMPONENT_MEMORY_SIZE, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
@@ -195,7 +187,7 @@ win32_net_component* win32_net_start(const win32_startup_args& startup_args)
 
 	if (WSAStartup(MAKEWORD(2, 2), &netComponent->wsa_data) != 0)
 	{
-		net_logf(LOG_ERROR, "Failed to start WSA. Error code = %d", WSAGetLastError());
+		LOGF(LOG_ERROR, "NET: Failed to start WSA. Error code = %d", WSAGetLastError());
 		win32_net_stop(*netComponent);
 		return nullptr;
 	}
@@ -208,7 +200,7 @@ win32_net_component* win32_net_start(const win32_startup_args& startup_args)
 	SOCKET listenSocket = create_listen_socket(startup_args.SERVER_LISTEN_PORT, listenPort);
 	if (listenSocket == INVALID_SOCKET)
 	{
-		net_log(LOG_ERROR, "Failed to create listen socket.");
+		LOG(LOG_ERROR, "NET: Failed to create listen socket.");
 		win32_net_stop(*netComponent);
 		return nullptr;
 	}
@@ -225,7 +217,7 @@ win32_net_component* win32_net_start(const win32_startup_args& startup_args)
 
 	if (netComponent->listen_thread.thread_handle == NULL)
 	{
-		net_logf(LOG_ERROR, "Failed to start listen server thread. Error code = %d", GetLastError());
+		LOGF(LOG_ERROR, "NET: Failed to start listen server thread. Error code = %d", GetLastError());
 		win32_net_stop(*netComponent);
 		return nullptr;
 	}
@@ -240,7 +232,7 @@ win32_net_component* win32_net_start(const win32_startup_args& startup_args)
 
 	if (netComponent->reception_thread.thread_handle == NULL)
 	{
-		net_logf(LOG_ERROR, "Failed to start reception thread. Error code = %d", GetLastError());
+		LOGF(LOG_ERROR, "NET: Failed to start reception thread. Error code = %d", GetLastError());
 		win32_net_stop(*netComponent);
 		return nullptr;
 	}
@@ -255,7 +247,7 @@ win32_net_component* win32_net_start(const win32_startup_args& startup_args)
 
 	if (netComponent->send_thread.thread_handle == NULL)
 	{
-		net_logf(LOG_ERROR, "Failed to start send thread. Error code = %d", GetLastError());
+		LOGF(LOG_ERROR, "NET: Failed to start send thread. Error code = %d", GetLastError());
 		win32_net_stop(*netComponent);
 		return nullptr;
 	}
@@ -294,13 +286,13 @@ void win32_net_update_connections(win32_net_component& net_component)
 		// Set the socket back to empty.
 		InterlockedExchange8((i8*)&activeConnection.state, (i8)win32_active_connection::STATE::EMPTY);
 
-		net_logf("Active connection handle %d is cleared and ready for re-use.", connectionHandle);
+		LOGF(LOG_NORMAL, "NET: Active connection handle %d is cleared and ready for re-use.", connectionHandle);
 	}
 }
 
 void win32_net_stop(win32_net_component& net_component)
 {
-	net_log("Shutting down net component...");
+	LOG(LOG_NORMAL, "NET: Shutting down net component...");
 
 	net_component.active = false;
 
@@ -349,7 +341,7 @@ ui16 win32_net_query_new_connections(game_server_platform& platform, game_server
 		// State transition due to acknowledgement (CONNECTED -> OPEN).
 		InterlockedExchange8((i8*)&activeConnection.state, (i8)win32_active_connection::STATE::OPEN);
 
-		net_logf("Connection handle %d acknowledged by game server.", connectionHandle);
+		LOGF(LOG_NORMAL, "NET: Connection handle %d acknowledged by game server.", connectionHandle);
 
 		// Write to buffer.
 		new_connections[writeCount++] = {
@@ -437,7 +429,7 @@ void win32_register_new_connection(win32_active_connections_table& connections_t
 	u_long nonBlocking = 1;
 	if (ioctlsocket(new_connection.socket, FIONBIO, &nonBlocking) == SOCKET_ERROR)
 	{
-		net_logf(LOG_ERROR, "Failed to set connection socket to non-blocking (Socket = %llu). Dropping connection.", new_connection.socket);
+		LOGF(LOG_ERROR, "NET: Failed to set connection socket to non-blocking (Socket = %llu). Dropping connection.", new_connection.socket);
 		closesocket(new_connection.socket);
 		return;
 	}
@@ -451,7 +443,7 @@ void win32_register_new_connection(win32_active_connections_table& connections_t
 		char addrBuff[128];
 		inet_ntop(AF_INET, &new_connection.address, addrBuff, sizeof(addrBuff));
 
-		net_logf("Registering new connection. Handle = %d (%s:%d)", 
+		LOGF(LOG_NORMAL, "NET: Registering new connection. Handle = %d (%s:%d)", 
 			newConnectionHandle, addrBuff, new_connection.port);
 
 		activeConnectionEntry.socket = new_connection.socket;
@@ -464,7 +456,7 @@ void win32_register_new_connection(win32_active_connections_table& connections_t
 	}
 
 	// No room in the table.
-	net_logf(LOG_ERROR, "Max active connections capacity reached ! Dropping connection (Socket = %llu).", new_connection.socket);
+	LOGF(LOG_ERROR, "NET: Max active connections capacity reached ! Dropping connection (Socket = %llu).", new_connection.socket);
 	closesocket(new_connection.socket);
 }
 
@@ -478,7 +470,7 @@ unsigned long listen_thread_func(LPVOID context)
 	sockaddr_in newConnectionAddr = {};
 	i32 addrLen = sizeof(newConnectionAddr);
 
-    net_logf(LOG_SUCCESS, "Listening on port %hu", listenThread.listen_port);
+    LOGF(LOG_SUCCESS, "NET: Listening on port %hu", listenThread.listen_port);
 
 	// Main loop
 	for (;;)
@@ -496,12 +488,12 @@ unsigned long listen_thread_func(LPVOID context)
 			}
 
 			i32 err = WSAGetLastError();
-			net_logf(LOG_ERROR, "Error accepting new connection on listen server. Error code = %d", err);
+			LOGF(LOG_ERROR, "NET: Error accepting new connection on listen server. Error code = %d", err);
 
 			// Check if error is fatal.
 			if (err == WSAEINTR || err == WSAENOTSOCK)
 			{
-				net_log(LOG_ERROR, "Error is fatal ! Shutting down listen thread.");
+				LOG(LOG_ERROR, "NET: Error is fatal ! Shutting down listen thread.");
 				listenThread.err_signal = true;
 				return 1;
 			}
@@ -561,7 +553,7 @@ RECEPTION_THREAD_START:
 			if (activeConnection.socket != INVALID_SOCKET && activeConnection.send_buffer.item_count > 0) continue;
 
 			// Close the socket, and perform the transition to CLOSED.
-			net_logf("Connection handle %d closed by request of server.", connectionHandle);
+			LOGF(LOG_NORMAL, "NET: Connection handle %d closed by request of server.", connectionHandle);
 
 			close_connection_socket(activeConnection);
 
@@ -603,7 +595,7 @@ RECEPTION_THREAD_START:
 
 			if (pollFD.revents & POLLERR)
 			{
-				net_logf(LOG_ERROR, "Error polling socket state on connection handle %d (SOCKET = %llu), closing connection.",
+				LOGF(LOG_ERROR, "NET: Error polling socket state on connection handle %d (SOCKET = %llu), closing connection.",
 					recvConnectionHandle, recvConnection.socket);
 
 				// Set connection to SERVER CLOSED and close socket.
@@ -615,7 +607,7 @@ RECEPTION_THREAD_START:
 			if (pollFD.revents & POLLHUP)
 			{
 				// Connection aborted. Consider it as "closed by peer".
-				net_logf("Connection handle %d closed by peer.", recvConnectionHandle);
+				LOGF(LOG_NORMAL, "NET: Connection handle %d closed by peer.", recvConnectionHandle);
 
 				InterlockedExchange8((i8*)&recvConnection.state, (i8)win32_active_connection::STATE::PEER_CLOSED);
 				close_connection_socket(recvConnection);
@@ -634,7 +626,7 @@ RECEPTION_THREAD_START:
 					// Non-blocking socket with nothing to read after all, not an error.
 					if (WSAGetLastError() == WSAEWOULDBLOCK) continue;
 
-					net_logf(LOG_ERROR, "Error code %d receiving data socket state on connection handle %d (SOCKET = %llu), closing connection.",
+					LOGF(LOG_ERROR, "NET: Error code %d receiving data socket state on connection handle %d (SOCKET = %llu), closing connection.",
 						WSAGetLastError(), recvConnectionHandle, recvConnection.socket);
 
 					// Set connection to SERVER CLOSED and close socket immediately.
@@ -646,7 +638,7 @@ RECEPTION_THREAD_START:
 				if (res == 0)
 				{
 					// Socket closed connection gracefully. Transition state to PEER_CLOSED and close the socket.
-					net_logf("Connection handle %d closed by peer.", recvConnectionHandle);
+					LOGF(LOG_NORMAL, "NET: Connection handle %d closed by peer.", recvConnectionHandle);
 
 					InterlockedExchange8((i8*)&recvConnection.state, (i8)win32_active_connection::STATE::PEER_CLOSED);
 					close_connection_socket(recvConnection);
@@ -667,7 +659,7 @@ RECEPTION_THREAD_START:
 		if (activeConnection.state == win32_active_connection::STATE::PEER_CLOSED
 			&& activeConnection.reception_buffer.item_count == 0) // We're the producer for it so there's no race condition to worry about.
 		{
-			net_logf("Closed-by-peer connection handle %d has no more data to read. Closing...", connectionHandle);
+			LOGF(LOG_NORMAL, "NET: Closed-by-peer connection handle %d has no more data to read. Closing...", connectionHandle);
 			InterlockedExchange8((i8*)&activeConnection.state, (i8)win32_active_connection::STATE::CLOSED);
 		}
 	}
@@ -766,7 +758,7 @@ unsigned long send_thread_func(LPVOID context)
 					else if (WSAGetLastError() != WSAEWOULDBLOCK)
 					{
 						// Leave the connection alone, the reception thread will detect the failure and close it.
-						net_logf(LOG_ERROR, "Error code %d sending data on connection handle %d (SOCKET = %llu).",
+						LOGF(LOG_ERROR, "NET: Error code %d sending data on connection handle %d (SOCKET = %llu).",
 							WSAGetLastError(), sendConnectionHandle, sendConnection.socket);
 
 						// A connection waiting to be closed will never manage to flush, drop the data so it can close.

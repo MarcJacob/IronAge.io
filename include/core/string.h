@@ -10,16 +10,6 @@
 
 #include "program_services.h"
 
-// Need to get va_list intrinsics depending on compiler.
-// TODO(Marc): It'd probably be useful to get more explicit macros about which compiler is in use or even which specific project we're compiling at some point.
-#if __clang__ || __GNUC__
-#define va_list __builtin_va_list
-#define va_start __builtin_va_start
-#define va_end __builtin_va_end
-#elif _MSC_VER
-#include "stdarg.h"
-#endif
-
 // N-length view of a non-owned character string.
 struct ia_string_view
 {

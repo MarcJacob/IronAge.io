@@ -4,10 +4,11 @@
 #define WASM_CLIENT_INCLUDED
 
 #include "core.h"
+#include "game_common/match/world/world_state.h"
 
 // Only functions marked WASM_EXPORT are exported (build uses -fvisibility=hidden).
-#include "game_common/match/world/world_state.h"
 #define WASM_EXPORT extern "C" __attribute__((visibility("default")))
+#define WASM_IMPORT(name) extern "C" __attribute__((import_module("env"), import_name(name)))
 
 class game_client;
 

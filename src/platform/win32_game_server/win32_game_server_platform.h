@@ -68,13 +68,6 @@ void win32_stdout(LOG_TYPE type, const char* buffer);
 void win32_stdout(LOG_TYPE type, const ia_string_view& str);
 void win32_stderr(LOG_TYPE type, const char* buffer);
 
-// Logging for the Win32 platform code itself. Prepends "WIN32 (<component>): " to the message, or just "WIN32: " if component is empty.
-// LOG_ERROR goes to stderr, everything else to stdout. Defaults to LOG_NORMAL if no type is passed.
-void win32_log(const char* component, LOG_TYPE type, const char* msg);
-inline void win32_log(const char* component, const char* msg) { win32_log(component, LOG_NORMAL, msg); }
-void win32_logf(const char* component, LOG_TYPE type, const char* format, ...);
-void win32_logf(const char* component, const char* format, ...);
-
 // Platform-interface version of logging, for the game server platform structure.
 // Only reroutes the message (unprefixed) to the end points.
 void win32_platform_log(game_server_platform& platform, LOG_TYPE type, const ia_string_view& msg);

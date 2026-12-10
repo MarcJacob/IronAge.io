@@ -24,14 +24,36 @@ static constexpr ui64 CLIENT_MEMORY_SIZE = MiB(256); // @TEMP(Marc): Generous am
 ui8 CLIENT_MEMORY_BLOCK[CLIENT_MEMORY_SIZE];
 
 // CORE PROGRAM SERVICES IMPLEMENTATION
-// @TODO(Marc): Figure out way to report assert and debug messages in browser dev console.
+
+WASM_IMPORT("web_log") void web_log(const char* text, ui32 length);
+WASM_IMPORT("web_log_warning") void web_log_warning(const char* text, ui32 length);
+WASM_IMPORT("web_log_error") void web_log_error(const char* text, ui32 length);
 
 CORE_SERVICE_ASSERTION* _CORE_SERVICE_ASSERTION_PTR;
 CORE_SERVICE_LOGGING* _CORE_SERVICE_LOGGING_PTR;
 
-static void web_assert_msg(CORE_SERVICE_ASSERTION& service, const char* msg, const char* filename, ui32 line, ...) { }
+static void web_assert_msg(CORE_SERVICE_ASSERTION& service, const char* msg, const char* filename, ui32 line, ...)
+{
+    static_mem_arena<512> locationMem;
+    ia_string_builder location(&locationMem);
+    location.push_back_format("FILE: %s, LINE %u", filename, line);
+
+    ia_string_view message(msg);
+    web_log_error(message.view_str, message.length);
+    web_log_error(location.string._str, location.string.length);
+}
+
 static void web_assert_exit(CORE_SERVICE_ASSERTION& service) { _assert_break(); }
-static void web_log_message(CORE_SERVICE_LOGGING& service, LOG_TYPE type, const ia_string_view& msg) { }
+
+static void web_log_message(CORE_SERVICE_LOGGING& service, LOG_TYPE type, const ia_string_view& msg)
+{
+    switch (type)
+    {
+    case LOG_ERROR:   web_log_error(msg.view_str, msg.length); break;
+    case LOG_WARNING: web_log_warning(msg.view_str, msg.length); break;
+    default:          web_log(msg.view_str, msg.length); break;
+    }
+}
 
 WASM_EXPORT bool web_client_start()
 {
