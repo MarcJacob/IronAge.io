@@ -20,8 +20,7 @@ static inline bool CORE_SERVICES_INITIALIZED()
         && _CORE_SERVICE_ASSERTION_PTR->ASSERT_EXIT_FUNC != nullptr;
 
     bool loggingInitialized = _CORE_SERVICE_LOGGING_PTR != nullptr
-        && _CORE_SERVICE_LOGGING_PTR->DEBUG_MSG_FUNC != nullptr
-        && _CORE_SERVICE_LOGGING_PTR->DEBUG_MSGF_FUNC != nullptr;
+        && _CORE_SERVICE_LOGGING_PTR->LOG_FUNC != nullptr;
 
     // ... Expand with new services as needed.
 

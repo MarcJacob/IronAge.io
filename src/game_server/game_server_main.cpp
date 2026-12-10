@@ -255,21 +255,10 @@ static void game_server_assert_exit(CORE_SERVICE_ASSERTION& service)
     _assert_break();
 }
 
-static void game_server_debug_msg(CORE_SERVICE_LOGGING& service, const ia_string_view& msg)
+static void game_server_log_message(CORE_SERVICE_LOGGING& service, LOG_TYPE type, const ia_string_view& msg)
 {
-    ((game_server_logging_service&)service).platform->log(LOG_NORMAL, msg);
-}
-
-static void game_server_debug_msgf(CORE_SERVICE_LOGGING& service, const ia_string_view& format, ...)
-{
-    static_mem_arena<KiB(1)> formatMem;
-
-    va_list va;
-    va_start(va, format);
-    ia_string msg = ia_string_format_v(format, &formatMem, va);
-    va_end(va);
-
-    ((game_server_logging_service&)service).platform->log(LOG_NORMAL, msg);
+    static_mem_arena<CORE_SERVICE_LOGGING::MESSAGE_MAX_SIZE + 32> prefixMem; // Room for the prefix.
+    ((game_server_logging_service&)service).platform->log(type, ia_string_format("GAME SERVER: %s", &prefixMem, msg));
 }
 
 GAME_SERVER_PROGRAM_EXPORT game_server* game_server_init(game_server_program& program, game_server_init_params& init_params, ui8* memory, ui64 memory_size);
@@ -294,8 +283,7 @@ GAME_SERVER_PROGRAM_EXPORT void game_server_load_program(game_server_program& pr
     _CORE_SERVICE_ASSERTION_PTR = &ASSERTION_SERVICE;
 
     static game_server_logging_service LOGGING_SERVICE;
-    LOGGING_SERVICE.DEBUG_MSG_FUNC = game_server_debug_msg;
-    LOGGING_SERVICE.DEBUG_MSGF_FUNC = game_server_debug_msgf;
+    LOGGING_SERVICE.LOG_FUNC = game_server_log_message;
     LOGGING_SERVICE.platform = program._platform_ptr;
     _CORE_SERVICE_LOGGING_PTR = &LOGGING_SERVICE;
 

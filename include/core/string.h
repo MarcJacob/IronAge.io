@@ -294,8 +294,6 @@ static ui32 ia_string_append(ia_static_string<Capacity>& string, const ia_string
 }
 
 
-static ia_string ia_string_format_v(const ia_string_view& format, mem_arena* write_mem, va_list va_args);
-
 // A formatting argument along with its type, built implicitly from the values passed to ia_string_format.
 // Passing a type with no constructor here is a compile error.
 struct ia_format_arg
@@ -739,124 +737,6 @@ static ia_string_view ia_string_get_until(const ia_string_view& str, char end_ch
 	}
 
 	return ia_string_view(str.view_str, len);
-}
-
-// Creates a new string made up of the format string and the formatted parameters.
-// Currently supports strings, floats and decimal integers.
-// TODO(Portability)(Marc): This will probably crash horribly and start a trash fire on any other platform than Win32, so no-oping it for now.
-static ia_string ia_string_format_v(const ia_string_view& format, mem_arena* write_mem, va_list va_args)
-{
-#ifndef _WIN32
-	return {};
-#endif
-
-	if (format.length == 0) return {};
-
-	ia_string_builder result(write_mem);
-
-	ui32 vaCursor = 0;
-
-	ui32 readCursor = 0;
-	while (readCursor < format.length)
-	{
-		ia_string_view toNextSpecial = ia_string_get_until(ia_string_view(format.view_str + readCursor, format.length - readCursor), '%');
-		readCursor += toNextSpecial.length;
-
-		result.push_back(toNextSpecial);
-		if (readCursor == format.length) break;
-
-		ia_string_view fromSpecial = format;
-		ia_string_chop_right(fromSpecial, readCursor);
-
-		if (ia_string_starts_with(fromSpecial, "%llu"))
-		{
-			static_mem_arena<256> scratch;
-
-			// Unsigned Integer decimal.
-			ui64 val = *(ui64*)((ui8*)va_args + vaCursor);
-			vaCursor += 8;
-
-			ia_string str = ia_string_from_integer(scratch, val, 10);
-
-			result.push_back(str);
-			readCursor += 4;
-			continue;
-		}
-		if (ia_string_starts_with(fromSpecial, "%d") || ia_string_starts_with(fromSpecial, "%i"))
-		{
-			static_mem_arena<256> scratch;
-
-			// Signed Integer decimal.
-			i32 val = *(i32*)((ui8*)va_args + vaCursor);
-			vaCursor += 8;
-
-			ia_string str = ia_string_from_integer(scratch, val, 10);
-
-			result.push_back(str);
-			readCursor += 2;
-			continue;
-		}
-		if (ia_string_starts_with(fromSpecial, "%u"))
-		{
-			static_mem_arena<256> scratch;
-
-			// Unsigned Integer decimal.
-			ui32 val = *(ui32*)((ui8*)va_args + vaCursor);
-			vaCursor += 8;
-
-			ia_string str = ia_string_from_integer(scratch, val, 10);
-
-			result.push_back(str);
-			readCursor += 2 + ia_string_starts_with(fromSpecial, "%ud"); // Skip extra character if the long variation was used.
-			continue;
-		}
-		if (ia_string_starts_with(fromSpecial, "%hu"))
-		{
-			static_mem_arena<256> scratch;
-
-			// Unsigned Integer decimal.
-			ui16 val = *(ui16*)((ui8*)va_args + vaCursor);
-			vaCursor += 8;
-
-			ia_string str = ia_string_from_integer(scratch, val, 10);
-
-			result.push_back(str);
-			readCursor += 3;
-			continue;
-		}
-		/*if (ia_string_starts_with(fromSpecial, "%f")) // TODO(Marc)
-		{
-			static_mem_arena<256> scratch;
-
-			// Unsigned Integer decimal.
-			float val = *(float*)((ui8*)va_args + vaCursor);
-			vaCursor += 8;
-		}*/
-		if (ia_string_starts_with(fromSpecial, "%s"))
-		{
-			// String view.
-			ia_string_view* val = *(ia_string_view**)((ui8*)va_args + vaCursor);
-			vaCursor += 8;
-
-			result.push_back(*val);
-			readCursor += 2;
-			continue;
-		}
-		if (ia_string_starts_with(fromSpecial, "%cs"))
-		{
-			// Null-terminated string.
-			const char* val = *(const char**)((ui8*)va_args + vaCursor);
-			vaCursor += sizeof(val);
-
-			result.push_back(val);
-			readCursor += 3;
-			continue;
-		}
-
-		ASSERT_MSG(0, "Unsupported format specifier %s.", fromSpecial.view_str);
-	}
-
-	return result.string;
 }
 
 static ia_string ia_string_format_args(const ia_string_view& format, mem_arena* write_mem, const ia_format_arg* args, ui32 arg_count)

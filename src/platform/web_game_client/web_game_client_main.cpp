@@ -31,8 +31,7 @@ CORE_SERVICE_LOGGING* _CORE_SERVICE_LOGGING_PTR;
 
 static void web_assert_msg(CORE_SERVICE_ASSERTION& service, const char* msg, const char* filename, ui32 line, ...) { }
 static void web_assert_exit(CORE_SERVICE_ASSERTION& service) { _assert_break(); }
-static void web_debug_msg(CORE_SERVICE_LOGGING& service, const ia_string_view& msg) { }
-static void web_debug_msgf(CORE_SERVICE_LOGGING& service, const ia_string_view& format, ...) { }
+static void web_log_message(CORE_SERVICE_LOGGING& service, LOG_TYPE type, const ia_string_view& msg) { }
 
 WASM_EXPORT bool web_client_start()
 {
@@ -42,7 +41,7 @@ WASM_EXPORT bool web_client_start()
     WEB_CLIENT.assertion_service = { web_assert_exit, web_assert_msg };
     _CORE_SERVICE_ASSERTION_PTR = &WEB_CLIENT.assertion_service;
 
-    WEB_CLIENT.logging_service = { web_debug_msg, web_debug_msgf };
+    WEB_CLIENT.logging_service = { web_log_message };
     _CORE_SERVICE_LOGGING_PTR = &WEB_CLIENT.logging_service;
 
     ASSERT(CORE_SERVICES_INITIALIZED());

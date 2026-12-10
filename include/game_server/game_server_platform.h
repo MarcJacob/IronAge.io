@@ -37,16 +37,6 @@ struct game_server_platform
 	}
 	inline void log(const ia_string_view& string) { log(LOG_NORMAL, string); }
 
-	typedef void (*logf_fn)(game_server_platform& platform, LOG_TYPE type, const ia_string_view& format, ...);
-	// Platform function: Takes in a log type, a format string view and format parameters and transfers it to the platform's log output for that type.
-	logf_fn logf_func;
-	template<typename... args_types>
-	void logf(LOG_TYPE type, const ia_string_view& format, args_types... args) {
-		logf_func(*this, type, format, args...);
-	}
-	template<typename... args_types>
-	inline void logf(const ia_string_view& format, args_types... args) { logf(LOG_NORMAL, format, args...); }
-
 	// PLATFORM ENTROPY
 
 	typedef ui64 (*get_entropy_fn)(game_server_platform& platform);

@@ -169,7 +169,7 @@ static bool world_path_store_init_grid_cell_areas(const world_terrain& terrain, 
             // Compute average location of this area.
             areas->areas[areaID].center_location = { (ui16)(locationSumX / areaSize), (ui16)(locationSumY / areaSize) };
 
-            DEBUG_LOGF("New path area created: %d. Grid %d, %d, Size = %d", next_area_id - 1, grid_x, grid_y, areaSize);
+            LOGF(LOG_NORMAL, "New path area created:%d. Grid %d, %d, Size = %d", next_area_id - 1, grid_x, grid_y, areaSize);
         }
     }
 
@@ -471,7 +471,7 @@ static bool world_path_store_init_components(world_path_areas& areas, mem_arena&
         }
     }
 
-    DEBUG_LOGF("Created %d path components.", componentCount);
+    LOGF(LOG_NORMAL, "Created %d path components.",componentCount);
 
     scratch.clear();
     return true;
@@ -534,7 +534,7 @@ world_path_store* world_path_store_init(const world_terrain& terrain, mem_arena&
         }
     }
 
-    DEBUG_LOGF("Created %d path areas.", nextAreaID - 1);
+    LOGF(LOG_NORMAL, "Created %d path areas.",nextAreaID - 1);
 
     // Connections are stored contiguously from the current tip of the storage arena. Nothing else may be allocated
     // in it until the connections pass is done.

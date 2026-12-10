@@ -186,24 +186,9 @@ void win32_logf(const char* component, const char* format, ...)
 	win32_log(component, LOG_NORMAL, msgBuff);
 }
 
-// Formats with ia_string_format_v (not the CRT's specifiers) and routes the result.
-static void win32_route_logf(LOG_TYPE type, const ia_string_view& format, va_list va)
-{
-	static_mem_arena<WIN32_LOG_BUFF_SIZE> formatMem;
-	win32_route_log(type, ia_string_format_v(format, &formatMem, va));
-}
-
 void win32_platform_log(game_server_platform& platform,LOG_TYPE type, const ia_string_view& msg)
 {
 	win32_route_log(type, msg);
-}
-
-void win32_platform_logf(game_server_platform& platform, LOG_TYPE type, const ia_string_view& format, ...)
-{
-	va_list va;
-	va_start(va, format);
-	win32_route_logf(type, format, va);
-	va_end(va);
 }
 
 // CORE PROGRAM SERVICES IMPLEMENTATION
@@ -226,17 +211,10 @@ static void win32_assert_exit(CORE_SERVICE_ASSERTION& service)
 	_assert_break();
 }
 
-static void win32_debug_msg(CORE_SERVICE_LOGGING& service, const ia_string_view& msg)
+static void win32_log_message(CORE_SERVICE_LOGGING& service, LOG_TYPE type, const ia_string_view& msg)
 {
-	win32_route_log(LOG_NORMAL, msg);
-}
-
-static void win32_debug_msgf(CORE_SERVICE_LOGGING& service, const ia_string_view& format, ...)
-{
-	va_list va;
-	va_start(va, format);
-	win32_route_logf(LOG_NORMAL, format, va);
-	va_end(va);
+	static_mem_arena<CORE_SERVICE_LOGGING::MESSAGE_MAX_SIZE + 32> prefixMem; // Room for the prefix.
+	win32_route_log(type, ia_string_format("WIN32: %s", &prefixMem, msg));
 }
 
 // The "server resources" folder is GAME_SERVER_RESOURCES_DIR, defined by the build (see CMakeLists.txt).
@@ -458,7 +436,6 @@ void win32_platform_init(const win32_startup_args& startup_args)
 	WIN32_PLATFORM.shutdown_func = win32_shutdown,
 
 	WIN32_PLATFORM.log_func = win32_platform_log;
-	WIN32_PLATFORM.logf_func = win32_platform_logf;
 
 	WIN32_PLATFORM.get_entropy_func = win32_get_entropy;
 
@@ -739,7 +716,7 @@ int main(int argc, char** argv)
 
 	// Bind the core program services for this module. Asserts and debug logs need the critical sections above.
 	static CORE_SERVICE_ASSERTION assertionService = { win32_assert_exit, win32_assert_msg };
-	static CORE_SERVICE_LOGGING loggingService = { win32_debug_msg, win32_debug_msgf };
+	static CORE_SERVICE_LOGGING loggingService = { win32_log_message };
 	_CORE_SERVICE_ASSERTION_PTR = &assertionService;
 	_CORE_SERVICE_LOGGING_PTR = &loggingService;
 	ASSERT(CORE_SERVICES_INITIALIZED());
