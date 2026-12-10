@@ -5,6 +5,7 @@
 
 #include "core.h"
 
+#include "core/program_services.h"
 #include "game_client/game_client_backend.h"
 #include "game_common/match/world/world.h"
 #include "web_game_client.h"
@@ -23,6 +24,8 @@ web_client_state WEB_CLIENT;
 static constexpr ui64 CLIENT_MEMORY_SIZE = MiB(256); // @TEMP(Marc): Generous amount of memory.
 ui8 CLIENT_MEMORY_BLOCK[CLIENT_MEMORY_SIZE];
 
+alignas(CORE_SERVICE_SCRATCH_MEMORY::DEFAULT_ALIGN) ui8 SCRATCH_MEMORY_BLOCK[CORE_SERVICE_SCRATCH_MEMORY::DEFAULT_PROVIDER_SIZE];
+
 // CORE PROGRAM SERVICES IMPLEMENTATION
 
 WASM_IMPORT("web_log") void web_log(const char* text, ui32 length);
@@ -31,6 +34,7 @@ WASM_IMPORT("web_log_error") void web_log_error(const char* text, ui32 length);
 
 CORE_SERVICE_ASSERTION* _CORE_SERVICE_ASSERTION_PTR;
 CORE_SERVICE_LOGGING* _CORE_SERVICE_LOGGING_PTR;
+thread_local CORE_SERVICE_SCRATCH_MEMORY* _CORE_SERVICE_SCRATCH_MEMORY_PTR;
 
 static void web_assert_msg(CORE_SERVICE_ASSERTION& service, const char* msg, const char* filename, ui32 line)
 {
@@ -65,6 +69,11 @@ WASM_EXPORT bool web_client_start()
 
     WEB_CLIENT.logging_service = { web_log_message };
     _CORE_SERVICE_LOGGING_PTR = &WEB_CLIENT.logging_service;
+
+    WEB_CLIENT.scratch_memory = mem_arena_create(SCRATCH_MEMORY_BLOCK, sizeof(SCRATCH_MEMORY_BLOCK));
+    WEB_CLIENT.scratch_memory_service = {};
+    _CORE_SERVICE_SCRATCH_MEMORY_PTR = &WEB_CLIENT.scratch_memory_service;
+    SCRATCH_SET_MEM(&WEB_CLIENT.scratch_memory);
 
     ASSERT(CORE_SERVICES_INITIALIZED());
 

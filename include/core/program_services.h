@@ -12,6 +12,8 @@
 #include "services/assertions.h"
 #include "services/logging.h"
 
+#include "services/scratch_memory.h"
+
 // Checks whether the core services have been initialized.
 static inline bool CORE_SERVICES_INITIALIZED()
 {
@@ -22,10 +24,14 @@ static inline bool CORE_SERVICES_INITIALIZED()
     bool loggingInitialized = _CORE_SERVICE_LOGGING_PTR != nullptr
         && _CORE_SERVICE_LOGGING_PTR->LOG_FUNC != nullptr;
 
+    bool scratchMemoryInitialized = _CORE_SERVICE_SCRATCH_MEMORY_PTR != nullptr
+        && _CORE_SERVICE_SCRATCH_MEMORY_PTR->provider != nullptr;
+
     // ... Expand with new services as needed.
 
     return assertionsInitialized 
-        && loggingInitialized;
+        && loggingInitialized
+        && scratchMemoryInitialized;
 }
 
 #endif // CORE_SERVICES_INCLUDED

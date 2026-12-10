@@ -3,6 +3,7 @@
 #include "core.h"
 
 // Include Win32 common headers.
+#include "core/program_services.h"
 #include "game_server/game_server_resources.h"
 #include "win32_game_server_platform.h"
 
@@ -153,6 +154,7 @@ void win32_platform_log(game_server_platform& platform,LOG_TYPE type, const ia_s
 
 CORE_SERVICE_ASSERTION* _CORE_SERVICE_ASSERTION_PTR = nullptr;
 CORE_SERVICE_LOGGING* _CORE_SERVICE_LOGGING_PTR = nullptr;
+thread_local CORE_SERVICE_SCRATCH_MEMORY* _CORE_SERVICE_SCRATCH_MEMORY_PTR = nullptr;
 
 // The message arrives finished: it never goes through the formatter again, which could assert on it.
 static void win32_assert_msg(CORE_SERVICE_ASSERTION& service, const char* msg, const char* filename, ui32 line)
@@ -680,9 +682,16 @@ int main(int argc, char** argv)
 
 	// Bind the core program services for this module. Asserts and debug logs need the critical sections above.
 	static CORE_SERVICE_ASSERTION assertionService = { win32_assert_exit, win32_assert_msg };
-	static CORE_SERVICE_LOGGING loggingService = { win32_log_message };
 	_CORE_SERVICE_ASSERTION_PTR = &assertionService;
+
+	static CORE_SERVICE_LOGGING loggingService = { win32_log_message };
 	_CORE_SERVICE_LOGGING_PTR = &loggingService;
+
+    static CORE_SERVICE_SCRATCH_MEMORY SCRATCH_MEM_SERVICE = {};
+    static static_mem_arena<CORE_SERVICE_SCRATCH_MEMORY::DEFAULT_PROVIDER_SIZE> SCRATCH_MEM_DEFAULT_PROVIDER = {};
+    SCRATCH_MEM_SERVICE.provider = &SCRATCH_MEM_DEFAULT_PROVIDER;
+    _CORE_SERVICE_SCRATCH_MEMORY_PTR = &SCRATCH_MEM_SERVICE;
+
 	ASSERT(CORE_SERVICES_INITIALIZED());
 
     // Register console signal handling.

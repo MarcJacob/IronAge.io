@@ -2,6 +2,8 @@
 
 #include "core.h"
 #include "core/math/vec2.h"
+#include "core/memory.h"
+#include "core/program_services.h"
 #include "game_common/match/start_params.h"
 #include "game_common/match/world/world.h"
 #include "world_sim.h"

@@ -4,6 +4,8 @@
 // Main "chaining" of game server platform and game server internals.
 
 #include "core.h"
+#include "core/memory.h"
+#include "core/program_services.h"
 #include "game_server/game_server_platform.h"
 #include "game_server.h"
 
@@ -222,6 +224,7 @@ static constexpr ui64 GAME_SERVER_MIN_MEMORY = GiB(2); // Minimum memory the pla
 
 CORE_SERVICE_ASSERTION* _CORE_SERVICE_ASSERTION_PTR = nullptr;
 CORE_SERVICE_LOGGING* _CORE_SERVICE_LOGGING_PTR = nullptr;
+thread_local CORE_SERVICE_SCRATCH_MEMORY* _CORE_SERVICE_SCRATCH_MEMORY_PTR = nullptr;
 
 // Both services output through the platform.
 struct game_server_assertion_service : CORE_SERVICE_ASSERTION
@@ -270,16 +273,26 @@ GAME_SERVER_PROGRAM_EXPORT void game_server_load_program(game_server_program& pr
 
     ASSERT(program._platform_ptr != nullptr); // Services aren't bound yet: this one only traps.
 
-    static game_server_assertion_service ASSERTION_SERVICE;
+    static game_server_assertion_service ASSERTION_SERVICE = {};
     ASSERTION_SERVICE.ASSERT_EXIT_FUNC = game_server_assert_exit;
     ASSERTION_SERVICE.ASSERT_MSG_FUNC = game_server_assert_msg;
     ASSERTION_SERVICE.platform = program._platform_ptr;
     _CORE_SERVICE_ASSERTION_PTR = &ASSERTION_SERVICE;
 
-    static game_server_logging_service LOGGING_SERVICE;
+    static game_server_logging_service LOGGING_SERVICE = {};
     LOGGING_SERVICE.LOG_FUNC = game_server_log_message;
     LOGGING_SERVICE.platform = program._platform_ptr;
     _CORE_SERVICE_LOGGING_PTR = &LOGGING_SERVICE;
+
+    // Plain statics only: a static with a constructor would need guarded initialization in this freestanding DLL.
+    alignas(CORE_SERVICE_SCRATCH_MEMORY::DEFAULT_ALIGN) static ui8 SCRATCH_MEM_DEFAULT_BLOCK[CORE_SERVICE_SCRATCH_MEMORY::DEFAULT_PROVIDER_SIZE];
+    static mem_arena SCRATCH_MEM_DEFAULT_PROVIDER = {};
+    SCRATCH_MEM_DEFAULT_PROVIDER = mem_arena_create(SCRATCH_MEM_DEFAULT_BLOCK, sizeof(SCRATCH_MEM_DEFAULT_BLOCK));
+
+    static CORE_SERVICE_SCRATCH_MEMORY SCRATCH_MEM_SERVICE = {};
+    SCRATCH_MEM_SERVICE.provider = &SCRATCH_MEM_DEFAULT_PROVIDER;
+
+    _CORE_SERVICE_SCRATCH_MEMORY_PTR = &SCRATCH_MEM_SERVICE;
 
     // Ensure all necessary services have been properly implemented.
     ASSERT(CORE_SERVICES_INITIALIZED());

@@ -4,7 +4,7 @@
 #define CORE_MEMORY_INCLUDED
 
 #include "std_types.h"
-#include "program_services.h"
+#include "services/assertions.h"
 
 #define BYTES(x) (x ## ULL)
 #define KiB(x) (BYTES(x) * 1024)

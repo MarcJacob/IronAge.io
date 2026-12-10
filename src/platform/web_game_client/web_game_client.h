@@ -4,6 +4,7 @@
 #define WASM_CLIENT_INCLUDED
 
 #include "core.h"
+#include "core/program_services.h"
 #include "game_common/match/world/world_state.h"
 
 // Only functions marked WASM_EXPORT are exported (build uses -fvisibility=hidden).
@@ -20,8 +21,10 @@ struct web_client_state
 {
     CORE_SERVICE_ASSERTION assertion_service;
     CORE_SERVICE_LOGGING logging_service;
+    CORE_SERVICE_SCRATCH_MEMORY scratch_memory_service;
 
 	mem_arena backend_memory;
+    mem_arena scratch_memory;
 	game_client* backend;
 };
 

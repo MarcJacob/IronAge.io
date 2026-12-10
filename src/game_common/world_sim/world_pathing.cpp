@@ -2,6 +2,7 @@
 
 #include "game_common/match/world/world_pathing.h"
 #include "core/memory.h"
+#include "core/program_services.h"
 #include "game_common/match/world/world.h"
 #include "game_common/match/world/world_state.h"
 #include "game_common/match/world/world_terrain.h"
@@ -168,8 +169,6 @@ static bool world_path_store_init_grid_cell_areas(const world_terrain& terrain, 
 
             // Compute average location of this area.
             areas->areas[areaID].center_location = { (ui16)(locationSumX / areaSize), (ui16)(locationSumY / areaSize) };
-
-            LOGF(LOG_NORMAL, "New path area created:%d. Grid %d, %d, Size = %d", next_area_id - 1, grid_x, grid_y, areaSize);
         }
     }
 
@@ -438,12 +437,11 @@ static void world_path_store_update_connection_costs(const world_terrain& terrai
 }
 
 // Gives every area the ID of its global component ("continent" or "sea"): areas share one if connections link them.
-// Component IDs start at 1. Uses scratch for the flood fill stack. Returns false if it doesn't fit.
-static bool world_path_store_init_components(world_path_areas& areas, mem_arena& scratch)
+// Component IDs start at 1. Uses scratch memory for the flood fill stack.
+static bool world_path_store_init_components(world_path_areas& areas)
 {
     // Each area is pushed at most once, so area_count entries are enough.
-    path_area_id* stack = scratch.alloc<path_area_id>(areas.area_count, false);
-    if (stack == nullptr) return false;
+    path_area_id* stack = (path_area_id*)SCRATCH_ALLOC(areas.area_count * sizeof(path_area_id));
 
     path_area_id componentCount = 0;
     for (ui32 startAreaID = 1; startAreaID < areas.area_count; startAreaID++)
@@ -473,7 +471,7 @@ static bool world_path_store_init_components(world_path_areas& areas, mem_arena&
 
     LOGF(LOG_NORMAL, "Created %d path components.",componentCount);
 
-    scratch.clear();
+    SCRATCH_FREE(stack);
     return true;
 }
 
@@ -551,7 +549,7 @@ world_path_store* world_path_store_init(const world_terrain& terrain, mem_arena&
 
     world_path_store_update_connection_costs(terrain, *store->areas);
 
-    if (!world_path_store_init_components(*store->areas, store->search_scratch)) return nullptr;
+    if (!world_path_store_init_components(*store->areas)) return nullptr;
 
     return store;
 }
