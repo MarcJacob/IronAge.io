@@ -233,7 +233,7 @@ static bool web_server_http_handle_request_upgrade_websocket(game_server& server
 
 		if (!ia_string_equal(originHost, hostField.value, false))
 		{
-			server.logf("WEB SERVER", LOG_WARNING, "Refusing Websocket upgrade from client %d: Origin \"%s\" doesn't match Host \"%s\".",
+			LOGF(LOG_WARNING, "WEB SERVER: Refusing Websocket upgrade from client %d: Origin \"%s\" doesn't match Host \"%s\".",
 				web_client.client_handle.value,
 				 originField.value, hostField.value);
 
@@ -311,8 +311,8 @@ static bool web_server_http_handle_request_upgrade_websocket(game_server& server
 		client.response.in_flight = true;
 	}
 
-	server.logf("HTTP", LOG_SUCCESS, "Successful Websocket upgrade handshake with HTTP Client %d.", web_client.client_handle.value);
-	server.log("HTTP", "\tFlagging Client for type upgrade to Websocket...");
+	LOGF(LOG_SUCCESS, "HTTP: Successful Websocket upgrade handshake with HTTP Client %d.", web_client.client_handle.value);
+	LOG(LOG_NORMAL, "HTTP: \tFlagging Client for type upgrade to Websocket...");
 
 	ASSERT(web_client.state == web_server_client::STATE::ACTIVE_HTTP);
 	web_client.state = web_server_client::STATE::IN_UPGRADE_WEBSOCKET;
@@ -327,7 +327,7 @@ static void web_server_http_upgrade_to_websocket(game_server& server, web_server
 	ASSERT(web_client.state == web_server_client::STATE::IN_UPGRADE_WEBSOCKET);
 
 	web_server_websocket_on_client_promotion(server, web_client);
-	server.logf("HTTP", LOG_SUCCESS, "Client connection %d upgraded to Websocket.", web_client.client_handle.value);
+	LOGF(LOG_SUCCESS, "HTTP: Client connection %d upgraded to Websocket.", web_client.client_handle.value);
 }
 
 void web_server_http_handle_request(game_server& server, web_server_client& web_client, http_request& request)
@@ -353,12 +353,12 @@ void web_server_http_handle_request(game_server& server, web_server_client& web_
 		break;
 	case http_request::METHOD::UNKNOWN:
 		web_server_http_send_response_status(server, web_client, "501 Not Implemented", true);
-		server.logf("WEB SERVER", LOG_WARNING, "Client handle %d requested unknown method. Closing client.", web_client.client_handle.value);
+		LOGF(LOG_WARNING, "WEB SERVER: Client handle %d requested unknown method. Closing client.", web_client.client_handle.value);
 		break;
 	case http_request::METHOD::UNSUPPORTED:
 	default:
 		web_server_http_send_response_status(server, web_client, "405 Method Not Allowed\r\nAllow: GET, HEAD", true);
-		server.logf("WEB SERVER", LOG_WARNING, "Client handle %d requested unsupported method. Closing client.", web_client.client_handle.value);
+		LOGF(LOG_WARNING, "WEB SERVER: Client handle %d requested unsupported method. Closing client.", web_client.client_handle.value);
 		break;
 	}
 
@@ -424,7 +424,7 @@ bool web_server_http_receive(game_server& server, web_server_client& web_client,
 		if (client.request.buffer.allocated_count >= client.request.buffer.mem_size - 1)
 		{
 			web_server_http_send_response_status(server, web_client, "431 Request Header Fields Too Large", true);
-			server.logf("WEB SERVER", LOG_WARNING, "Client handle %d sent a request head larger than %d bytes. Closing client.",
+			LOGF(LOG_WARNING, "WEB SERVER: Client handle %d sent a request head larger than %d bytes. Closing client.",
 				web_client.client_handle.value, WEB_CLIENT_RECEPTION_BUFFER_SIZE);
 			return false;
 		}
@@ -487,7 +487,7 @@ bool web_server_http_receive(game_server& server, web_server_client& web_client,
 		|| !ia_str_expect(requestBytes + readBytes, "HTTP/1.1\r\n"))
 	{
 		web_server_http_send_response_status(server, web_client, "505 HTTP Version Not Supported.", true);
-		server.logf("WEB SERVER", LOG_WARNING, "Client handle %d used wrong HTTP version. Closing client.", web_client.client_handle.value);
+		LOGF(LOG_WARNING, "WEB SERVER: Client handle %d used wrong HTTP version. Closing client.", web_client.client_handle.value);
 		return false;
 	}
 	readBytes += sizeof("HTTP/1.1\r\n") - 1;
@@ -599,7 +599,7 @@ void web_server_http_progress_response(game_server& server, web_server_client& w
 	{
 		if (server.uptime_ms - web_client.last_send_progress_ms > HTTP_SEND_STALL_TIMEOUT_MS)
 		{
-			server.logf("WEB SERVER", LOG_ERROR, "Response on client handle %d stalled, closing.", web_client.client_handle.value);
+			LOGF(LOG_ERROR, "WEB SERVER: Response on client handle %d stalled, closing.", web_client.client_handle.value);
 			game_server_client_drop(server, web_client.client_handle);
 			web_client.in_drop = true;
 		}
@@ -651,7 +651,7 @@ void web_server_http_tick_client(game_server& server, web_server_client& client)
 			// Flag the client for dropping if it has been idle for too long (no bytes received).
 			if (server.uptime_ms - client.last_activity_ms > HTTP_CLIENT_TIMEOUT_MS)
 			{
-				server.logf("WEB SERVER", LOG_WARNING, "Client handle %d idle for over %llu ms. Dropping client.",
+				LOGF(LOG_WARNING, "WEB SERVER: Client handle %d idle for over %llu ms. Dropping client.",
 					client.client_handle.value, HTTP_CLIENT_TIMEOUT_MS);
 				client.in_drop = true;
 			}

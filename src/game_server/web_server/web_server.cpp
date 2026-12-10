@@ -21,7 +21,7 @@ void web_server_on_client_disconnected(game_server& server, game_server_client& 
 	if ((iptr)client.connection_context >= (iptr)server.web->clients
 		&& (iptr)client.connection_context < (iptr)&server.web->clients[WEB_SERVER_MAX_CLIENTS])
 	{
-		server.logf("WEB SERVER", LOG_WARNING, "HTTP Client %d dropped due to Game Server Client disconnection.", client.handle.value);
+		LOGF(LOG_WARNING, "WEB SERVER: HTTP Client %d dropped due to Game Server Client disconnection.", client.handle.value);
 		ia_memzero(client.connection_context, sizeof(web_server_client));
 	}
 }
@@ -56,12 +56,12 @@ bool web_server_try_accept_client(game_server& server, game_server_client& clien
 		client.type = game_server_client::TYPE::NON_GAME_CLIENT;
 		client.connection_context = &newClient;
 
-		server.logf("WEB SERVER", LOG_SUCCESS, "Accepted client %d as an HTTP client.", client.handle.value);
+		LOGF(LOG_SUCCESS, "WEB SERVER: Accepted client %d as an HTTP client.", client.handle.value);
 
 		return true;
 	}
 
-	server.log("WEB SERVER", LOG_ERROR, "Out of Web client slots, can't accept new Web client.");
+	LOG(LOG_ERROR, "WEB SERVER: Out of Web client slots, can't accept new Web client.");
 	return false;
 }
 
@@ -180,7 +180,7 @@ void web_server_reload_files(game_server& server)
 		file.size = (ui32)fileSize;
 		file.content_type = http_get_content_type(file.resource_name);
 
-		server.logf("WEB SERVER", LOG_SUCCESS, "Loaded \"%s\" (%ud bytes).", file.resource_name, fileSize);
+		LOGF(LOG_SUCCESS, "WEB SERVER: Loaded \"%s\" (%u bytes).", file.resource_name, fileSize);
 		web.file_count++;
 	}
 

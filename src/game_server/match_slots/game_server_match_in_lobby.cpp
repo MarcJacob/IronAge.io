@@ -14,11 +14,11 @@ bool game_server_match_slot_open_lobby(game_server& server, ui8 slot_index)
 	
 	if (slot.state != MATCH_SLOT_STATE::WAITING)
 	{
-		server.logf("MATCH", LOG_ERROR, "Attempted to open lobby in slot %d which wasn't properly (re)initialized.", slot_index);
+		LOGF(LOG_ERROR, "MATCH: Attempted to open lobby in slot %d which wasn't properly (re)initialized.", slot_index);
 		return false;
 	}
 
-	server.logf("MATCH", LOG_NORMAL, "Opening lobby in match slot %d.", slot_index);
+	LOGF(LOG_NORMAL, "MATCH: Opening lobby in match slot %d.", slot_index);
 
 	slot.state = MATCH_SLOT_STATE::IN_LOBBY;
 
@@ -107,7 +107,7 @@ void game_server_lobby_handle_join_request(game_server& server, game_server_clie
 
 	if (result == JOIN_LOBBY_RESULT::SUCCESS)
 	{
-		server.logf("MATCH", LOG_SUCCESS, "Client %d (%s) joined lobby %d as player %d.", client.handle.value, (ia_string_view)client.name, (i32)lobbyID, (i32)client.game_client.player_index);
+		LOGF(LOG_SUCCESS, "MATCH: Client %d (%s) joined lobby %d as player %d.", client.handle.value, (ia_string_view)client.name, (i32)lobbyID, (i32)client.game_client.player_index);
 		game_server_slot_send_lobby_state(server, lobbyID);
 	}
 }
@@ -156,7 +156,7 @@ static void match_slot_lobby_set_player_count(game_server& server, match_slot_in
 		playerClient->game_client_send_message(*kickMsg);
 
 		game_server_slot_detach_client(server, slot_index, playerClient->handle);
-		server.logf("MATCH", LOG_NORMAL, "Kicked client %d from lobby %d: player cap lowered to %d.", playerClient->handle.value, slot_index, player_count);
+		LOGF(LOG_NORMAL, "MATCH: Kicked client %d from lobby %d: player cap lowered to %d.", playerClient->handle.value, slot_index, player_count);
 	}
 
 	// Indices above the cap are all free now.
@@ -168,17 +168,17 @@ void match_slot_handle_message_lobby_admin(game_server& server, match_slot_index
 	match_slot& slot = server.match_slots[slot_index];
 	if (slot.state != MATCH_SLOT_STATE::IN_LOBBY || !slot.lobby->test_mode)
 	{
-		server.logf("MATCH", LOG_WARNING, "Client %d sent a lobby admin message outside of a test lobby. Ignored.", player_client->handle.value);
+		LOGF(LOG_WARNING, "MATCH: Client %d sent a lobby admin message outside of a test lobby. Ignored.", player_client->handle.value);
 		return;
 	}
 
 	switch (msg.message_type)
 	{
 	case GAME_MESSAGE_TYPE::LOBBY_ADMIN_START_MATCH:
-		server.logf("MATCH", LOG_NORMAL, "Client %d started the match of test lobby %d.", player_client->handle.value, slot_index);
+		LOGF(LOG_NORMAL, "MATCH: Client %d started the match of test lobby %d.", player_client->handle.value, slot_index);
 		if (!game_server_match_slot_start_play(server, slot_index))
 		{
-			server.logf("MATCH", LOG_ERROR, "Failed to start match on slot %d !", slot_index);
+			LOGF(LOG_ERROR, "MATCH: Failed to start match on slot %d !", slot_index);
 		}
 		return; // No lobby anymore.
 
@@ -203,7 +203,7 @@ void match_slot_handle_message_lobby_admin(game_server& server, match_slot_index
 		ui8 tickRate = msg.get_payload_ref<game_message_payload_lobby_admin_set_tick_rate>().tick_rate;
 		if (tickRate < LOBBY_MIN_TICK_RATE || tickRate > LOBBY_MAX_TICK_RATE)
 		{
-			server.logf("MATCH", LOG_WARNING, "Client %d sent an out of range tick rate (%d). Ignored.", player_client->handle.value, (i32)tickRate);
+			LOGF(LOG_WARNING, "MATCH: Client %d sent an out of range tick rate (%d). Ignored.", player_client->handle.value, (i32)tickRate);
 			return;
 		}
 		slot.match_params->tick_rate = tickRate;
@@ -237,7 +237,7 @@ void game_server_tick_match_slot_lobby(game_server& server, ui8 slot_index)
 	// All player indices filled: no reason to wait for the countdown.
 	if (slot.connection_count >= slot.match_params->player_count)
 	{
-		server.logf("MATCH", LOG_NORMAL, "Lobby on slot %d is full. Starting match immediately.", slot_index);
+		LOGF(LOG_NORMAL, "MATCH: Lobby on slot %d is full. Starting match immediately.", slot_index);
 	}
     // The first client to join starts the countdown.
     else if (slot.connection_count > 0 && !slot.lobby->countdown_active)
@@ -268,6 +268,6 @@ void game_server_tick_match_slot_lobby(game_server& server, ui8 slot_index)
 	// On failure the slot goes to AWAITING_CLEANUP and gets reset.
 	if (!game_server_match_slot_start_play(server, slot_index))
     {
-        server.logf("MATCH", LOG_ERROR, "Failed to start match on slot %d !", slot_index);
+        LOGF(LOG_ERROR, "MATCH: Failed to start match on slot %d !", slot_index);
     }
 }

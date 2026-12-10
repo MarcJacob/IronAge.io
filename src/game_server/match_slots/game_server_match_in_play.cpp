@@ -61,11 +61,11 @@ bool game_server_match_slot_start_play(game_server& server, ui8 slot_index)
 	
 	if (slot.state != MATCH_SLOT_STATE::IN_LOBBY)
 	{
-		server.logf("MATCH", LOG_ERROR, "Attempted to start match in slot %d which wasn't in lobby.", slot_index);
+		LOGF(LOG_ERROR, "MATCH: Attempted to start match in slot %d which wasn't in lobby.", slot_index);
 		return false;
 	}
 
-	server.logf("MATCH", LOG_NORMAL, "Starting match in match slot %d.", slot_index);
+	LOGF(LOG_NORMAL, "MATCH: Starting match in match slot %d.", slot_index);
 
     // Free memory taken by lobby structure.
     slot.slot_memory.allocated_count = slot.lobby->alloc_start;
@@ -79,7 +79,7 @@ bool game_server_match_slot_start_play(game_server& server, ui8 slot_index)
 	game_match& match = *slot.match.match_ptr;
 	if (!match_start(slot.slot_memory, server.uptime_ms, *slot.match_params, match))
 	{
-		server.logf("MATCH", LOG_ERROR, "Failed to start match in slot %d.", slot_index);
+		LOGF(LOG_ERROR, "MATCH: Failed to start match in slot %d.", slot_index);
 		slot.state = MATCH_SLOT_STATE::AWAITING_CLEANUP;
 		return false;
 	}
@@ -208,7 +208,7 @@ bool game_server_match_slot_start_play(game_server& server, ui8 slot_index)
         match_pick_start_location(server, slot_index, playerID, randLoc, true);
     }
 
-    server.logf("MATCH", LOG_SUCCESS, "Match started on slot %d.", slot_index);
+    LOGF(LOG_SUCCESS, "MATCH: Match started on slot %d.", slot_index);
 
 	return true;
 }
@@ -308,7 +308,7 @@ void game_server_tick_match_slot_ongoing(game_server& server, ui8 slot_index)
 	// End match early if all players disconnect.
 	if (slot.connection_count == 0)
 	{
-		server.logf("MATCH", LOG_WARNING, "All players have left match on slot %d. Ending match early.", slot_index);
+		LOGF(LOG_WARNING, "MATCH: All players have left match on slot %d. Ending match early.", slot_index);
 		game_server_match_slot_end_play(server, slot_index, INVALID_MATCH_PLAYER_ID);
 		return;
 	}
@@ -373,7 +373,7 @@ void game_server_tick_match_slot_ongoing(game_server& server, ui8 slot_index)
 			match_player_id winner = match_find_dominant_player(*slot.match.match_ptr->world);
 			if (winner != INVALID_MATCH_PLAYER_ID)
 			{
-				server.logf("MATCH", LOG_NORMAL, "Player %hu controls %llupct or more of the world population. Ending match on slot %d.", winner, MATCH_END_POPULATION_PERCENT, slot_index);
+				LOGF(LOG_NORMAL, "MATCH: Player %hu controls %llupct or more of the world population. Ending match on slot %d.", winner, MATCH_END_POPULATION_PERCENT, slot_index);
 				game_server_match_slot_end_play(server, slot_index, winner);
 				return;
 			}
@@ -397,11 +397,11 @@ bool game_server_match_slot_end_play(game_server& server, ui8 slot_index, match_
 	
 	if (slot.state != MATCH_SLOT_STATE::IN_PLAY)
 	{
-		server.logf("MATCH", LOG_ERROR, "Attempted to end match in slot %d which wasn't ongoing.", slot_index);
+		LOGF(LOG_ERROR, "MATCH: Attempted to end match in slot %d which wasn't ongoing.", slot_index);
 		return false;
 	}
 
-	server.logf("MATCH", LOG_NORMAL, "Ending match in match slot %d.", slot_index);
+	LOGF(LOG_NORMAL, "MATCH: Ending match in match slot %d.", slot_index);
 
 	slot.state = MATCH_SLOT_STATE::PLAY_ENDED;
 

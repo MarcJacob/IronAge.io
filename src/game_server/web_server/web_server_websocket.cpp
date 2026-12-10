@@ -222,7 +222,7 @@ static void web_server_websocket_close_client(game_server& server, web_server_cl
 
 	web_client.in_drop = true;
 
-	server.logf("WEB SERVER", LOG_WARNING, "Closing Websocket client %d with code %d.", web_client.client_handle.value, (i32)invalid_result);
+	LOGF(LOG_WARNING, "WEB SERVER: Closing Websocket client %d with code %d.", web_client.client_handle.value, (i32)invalid_result);
 }
 
 // Removes bytes from the reception buffer, shifting everything after them towards the start.
@@ -300,7 +300,7 @@ void web_server_websocket_client_sending(game_server& server, web_server_client&
 	}
 	else if (server.uptime_ms - websocket.sending.blocked_since_ms > HTTP_SEND_STALL_TIMEOUT_MS)
 	{
-		server.logf("WEB SERVER", LOG_ERROR, "Sending to Websocket client handle %d stalled, closing.", web_client.client_handle.value);
+		LOGF(LOG_ERROR, "WEB SERVER: Sending to Websocket client handle %d stalled, closing.", web_client.client_handle.value);
 		web_client.in_drop = true;
 	}
 }
@@ -460,7 +460,7 @@ void web_server_websocket_tick_client(game_server& server, web_server_client& cl
 			// Flag the client for dropping if it has been idle for too long (no bytes received).
 			if (server.uptime_ms - client.last_activity_ms > WEBSOCKET_CLIENT_TIMEOUT_MS)
 			{
-				server.logf("WEB SERVER", LOG_WARNING, "Client handle %d idle for over %llu ms. Dropping client.",
+				LOGF(LOG_WARNING, "WEB SERVER: Client handle %d idle for over %llu ms. Dropping client.",
 					client.client_handle.value, WEBSOCKET_CLIENT_TIMEOUT_MS);
 				client.in_drop = true;
 			}

@@ -9,8 +9,6 @@
 
 // BEGIN CLIENT TABLE SYSTEM IMPLEMENTATION
 
-static constexpr const char* CLIENTS_COMPONENT_NAME = "Clients";
-
 // Main clients table structure holding the state of all connected clients on the server.
 struct game_server_clients_table
 {
@@ -23,7 +21,7 @@ struct game_server_clients_table
 // max_client_count specifies the maximum amount of concurrent client connections supported by the server.
 void clients_table_init(game_server& server, ui16 max_client_count)
 {
-	server.log(CLIENTS_COMPONENT_NAME, "Initializing client connections table...");
+	LOG(LOG_NORMAL, "CLIENTS: Initializing client connections table...");
 
 	server.client_table = server.main_memory.alloc<game_server_clients_table>();
 	ASSERT(server.client_table != nullptr);
@@ -34,7 +32,7 @@ void clients_table_init(game_server& server, ui16 max_client_count)
 	server.client_table->_client_capacity = max_client_count;
 	server.client_table->_client_count = 0;
 
-	server.logf(CLIENTS_COMPONENT_NAME, LOG_SUCCESS, "Client connections table initialized. Capacity = %d", server.client_table->_client_capacity);
+	LOGF(LOG_SUCCESS, "CLIENTS: Client connections table initialized. Capacity = %d", server.client_table->_client_capacity);
 }
 
 game_server_client* clients_table_register_new_connection(game_server& server, game_server_platform::in_connection& connection_info)
@@ -62,8 +60,8 @@ game_server_client* clients_table_register_new_connection(game_server& server, g
 			client.handle._table_index = clientIndex;
 			client.handle._fudge = (ui16)server.uptime_ms;
 
-			server.logf(CLIENTS_COMPONENT_NAME, LOG_TYPE::LOG_SUCCESS, 
-				"Registered new client connection from platform connection handle %d. Index = %hu, Handle = %d.",
+			LOGF(LOG_SUCCESS,
+				"CLIENTS: Registered new client connection from platform connection handle %d. Index = %hu, Handle = %d.",
 				connection_info.platform_handle, clientIndex, client.handle.value);
 
 			clientsTable._client_count++;

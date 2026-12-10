@@ -38,7 +38,7 @@ bool game_server_slot_attach_client(game_server& server, ui8 slot_index, game_se
 	ASSERT(clientPtr != nullptr);	
 	
 	game_server_client& client = *clientPtr;
-    server.logf("MATCH", LOG_NORMAL, "Attaching client %d, PLAYER INDEX = %hu", client_handle.value, client.game_client.player_index);
+    LOGF(LOG_NORMAL, "MATCH: Attaching client %d, PLAYER INDEX = %hu", client_handle.value, client.game_client.player_index);
 
 	ASSERT(client.type == game_server_client::TYPE::GAME_CLIENT);
     ASSERT(client.game_client.match_slot == INVALID_MATCH_SLOT_INDEX);
@@ -46,7 +46,7 @@ bool game_server_slot_attach_client(game_server& server, ui8 slot_index, game_se
 
 	if (slot.match_params == nullptr)
 	{
-		server.logf("MATCH", LOG_ERROR, "Attempted to attach a client to match slot %d, which has no match parameters set.", slot_index);
+		LOGF(LOG_ERROR, "MATCH: Attempted to attach a client to match slot %d, which has no match parameters set.", slot_index);
 		return false;
 	}
 
@@ -68,7 +68,7 @@ bool game_server_slot_attach_client(game_server& server, ui8 slot_index, game_se
 
 	if (!attachSuccessful)
 	{
-		server.logf("MATCH", LOG_WARNING, "Match slot %d has no free player index to attach a client to.", slot_index);
+		LOGF(LOG_WARNING, "MATCH: Match slot %d has no free player index to attach a client to.", slot_index);
 		return false;
 	}
 
@@ -135,7 +135,7 @@ SUCCESS:
         if (slot.connection_count == 0) slot.lobby->countdown_active = false;
     }
 
-    server.logf("MATCH", LOG_NORMAL, "Detached client %d from match slot %d. Freed player index = %hu.", client_handle.value, slot_index, freedSlot);
+    LOGF(LOG_NORMAL, "MATCH: Detached client %d from match slot %d. Freed player index = %hu.", client_handle.value, slot_index, freedSlot);
     return true;
 }
 
@@ -148,11 +148,11 @@ bool game_server_match_slot_init(game_server& server, mem_arena& slot_mem, ui8 s
 	match_slot& slot = server.match_slots[slot_index];
 	if (slot.state != MATCH_SLOT_STATE::UNINITIALIZED)
 	{
-		server.logf("MATCH", LOG_ERROR, "Match slot index %d is already initialized (current state = %d).", slot_index, (i32)slot.state);
+		LOGF(LOG_ERROR, "MATCH: Match slot index %d is already initialized (current state = %d).", slot_index, (i32)slot.state);
 		return false;
 	}
 
-	server.logf("MATCH", LOG_NORMAL, "Initializing server match slot index %d.", slot_index);
+	LOGF(LOG_NORMAL, "MATCH: Initializing server match slot index %d.", slot_index);
 
 	slot = {};
 	slot.state = MATCH_SLOT_STATE::WAITING;
@@ -168,11 +168,11 @@ bool game_server_match_slot_reset(game_server& server, ui8 slot_index)
 	match_slot& slot = server.match_slots[slot_index];
 	if (slot.state != MATCH_SLOT_STATE::PLAY_ENDED && slot.state != MATCH_SLOT_STATE::AWAITING_CLEANUP)
 	{
-		server.logf("MATCH", LOG_ERROR, "Attempted to reset match slot %d which wasn't ended or awaiting cleanup.", slot_index);
+		LOGF(LOG_ERROR, "MATCH: Attempted to reset match slot %d which wasn't ended or awaiting cleanup.", slot_index);
 		return false;
 	}
 
-	server.logf("MATCH", LOG_NORMAL, "Resetting server match slot index %d.", slot_index);
+	LOGF(LOG_NORMAL, "MATCH: Resetting server match slot index %d.", slot_index);
 
     // Detach all attached clients if they're still here, so they can be attached to a lobby again.
     // Checked on the live client rather than bIsClientPlayer, which is only set once a match starts.

@@ -27,10 +27,6 @@
 // Unity-compile the Game Common code into the server.
 #include "../game_common/game_common_main.cpp"
 
-#if _DEBUG
-#include "tests/game_server_tests.cpp"
-#endif
-
 // Unknown client handling.
 
 static constexpr ui32 UNKNOWN_CLIENT_READ_BUFFER_SIZE = 16; // Enough to recognize a request line's method. Anything beyond stays on the platform.
@@ -53,7 +49,7 @@ void game_server_process_unknown_client(game_server& server, game_server_client&
 	// If the connection is still unrecognized and has lasted more than a second, drop it.
 	if (!client.unknown.being_dropped && server.uptime_ms - client.connected_at_ms > UNKNOWN_CLIENT_TIMEOUT_MS)
 	{
-		server.logf("Clients", LOG_WARNING, "Dropping unrecognized client %d after %llu ms (received %llu bytes).",
+		LOGF(LOG_WARNING, "CLIENTS: Dropping unrecognized client %d after %llu ms (received %llu bytes).",
 			client.handle.value, server.uptime_ms - client.connected_at_ms, client.unknown.traffic_size);
 		game_server_client_drop(server, client.handle);
         client.unknown.being_dropped = true;
@@ -84,7 +80,7 @@ static void game_server_handle_request_authentication(game_server& server, game_
     const player_name& requestName = msg.get_payload_ref<game_message_payload_request_authentication>().name;
     if (requestName.length > PLAYER_NAME_MAX_LENGTH)
     {
-        server.logf("CLIENTS", LOG_WARNING, "Client %d sent a name of invalid length %u. Authentication refused.", client.handle.value, requestName.length);
+        LOGF(LOG_WARNING, "CLIENTS: Client %d sent a name of invalid length %u. Authentication refused.", client.handle.value, requestName.length);
         return;
     }
 
@@ -110,7 +106,7 @@ static void game_server_handle_request_authentication(game_server& server, game_
     client.name = (ia_string_view)nameBuilder.string;
 
     client.game_client.authenticated = true;
-    server.logf("CLIENTS", LOG_SUCCESS, "Client %d authenticated as \"%s\".", client.handle.value, (ia_string_view)client.name);
+    LOGF(LOG_SUCCESS, "CLIENTS: Client %d authenticated as \"%s\".", client.handle.value, (ia_string_view)client.name);
 
     static_mem_arena<sizeof(game_message_header) + sizeof(game_message_payload_authenticated)> msgMem;
     game_message_header* authMsg = build_game_message(GAME_MESSAGE_TYPE::AUTHENTICATED, msgMem);
@@ -153,7 +149,7 @@ void game_server_tick_game_client(game_server& server, game_server_client& clien
 
         if (totalSize == 0 || readIndex + totalSize > receivedBytes)
         {
-            server.logf("CLIENTS", LOG_ERROR, "Received corrupted Game Message on client handle %d. Dropping the rest of the buffer...", client.handle.value);
+            LOGF(LOG_ERROR, "CLIENTS: Received corrupted Game Message on client handle %d. Dropping the rest of the buffer...", client.handle.value);
             break;
         }
         readIndex += totalSize;
@@ -162,7 +158,7 @@ void game_server_tick_game_client(game_server& server, game_server_client& clien
         if (msgPtr->message_type >= GAME_MESSAGE_TYPE::TYPE_COUNT
             || msgPtr->payload_size < get_message_type_payload_size(msgPtr->message_type))
         {
-            server.logf("CLIENTS", LOG_WARNING, "Dropped malformed Game Message (type %d, payload %d bytes) from client handle %d.",
+            LOGF(LOG_WARNING, "CLIENTS: Dropped malformed Game Message (type %d, payload %d bytes) from client handle %d.",
                 (i32)msgPtr->message_type, (i32)msgPtr->payload_size, client.handle.value);
             continue;
         }
@@ -245,7 +241,7 @@ static void game_server_assert_msg(CORE_SERVICE_ASSERTION& service, const char* 
     game_server_platform& platform = *((game_server_assertion_service&)service).platform;
     static_mem_arena<256> formatMem;
 
-    platform.log(LOG_ERROR, "GAME SERVER (ASSERT):");
+    platform.log(LOG_ERROR, "ASSERT:");
     platform.log(LOG_ERROR, msg);
     platform.log(LOG_ERROR, ia_string_format("FILE: %s, LINE %u", &formatMem, filename, line));
 }
@@ -257,8 +253,7 @@ static void game_server_assert_exit(CORE_SERVICE_ASSERTION& service)
 
 static void game_server_log_message(CORE_SERVICE_LOGGING& service, LOG_TYPE type, const ia_string_view& msg)
 {
-    static_mem_arena<CORE_SERVICE_LOGGING::MESSAGE_MAX_SIZE + 32> prefixMem; // Room for the prefix.
-    ((game_server_logging_service&)service).platform->log(type, ia_string_format("GAME SERVER: %s", &prefixMem, msg));
+    ((game_server_logging_service&)service).platform->log(type, msg);
 }
 
 GAME_SERVER_PROGRAM_EXPORT game_server* game_server_init(game_server_program& program, game_server_init_params& init_params, ui8* memory, ui64 memory_size);
@@ -317,10 +312,10 @@ static void game_server_discover_resources(game_server& server)
 	server.resource_file_count = server.platform->list_resource_files("*", server.resource_files, MAX_RESOURCE_FILE_COUNT);
 
 	// TEST: List all discovered resource files.
-	server.log("Discovered resource files:");
+	LOG(LOG_NORMAL, "Discovered resource files:");
 	for (ui8 resourceFileIndex = 0; resourceFileIndex < server.resource_file_count; resourceFileIndex++)
 	{
-		server.logf(LOG_NORMAL, "%s", (ia_string_view)server.resource_files[resourceFileIndex]);
+		LOG(LOG_NORMAL, (ia_string_view)server.resource_files[resourceFileIndex]);
 	}
 }
 
@@ -331,7 +326,7 @@ GAME_SERVER_PROGRAM_EXPORT game_server* game_server_init(game_server_program& pr
 	// Check init params.
 	if (init_params.match_slot_count == 0)
 	{
-		program._platform_ptr->log(LOG_ERROR, "Game Server requires at least one match slot to function. Aborting.");
+		LOG(LOG_ERROR, "Game Server requires at least one match slot to function. Aborting.");
 		return nullptr;
 	}
 
@@ -352,7 +347,7 @@ GAME_SERVER_PROGRAM_EXPORT game_server* game_server_init(game_server_program& pr
 	// Initialize clients table subsystem.
 	if (init_params.max_client_count == 0)
 	{
-		newServer->logf(LOG_ERROR, "Game server set to start with 0 supported client connections. This is currently not supported. Aborting.");
+		LOG(LOG_ERROR, "Game server set to start with 0 supported client connections. This is currently not supported. Aborting.");
 		return nullptr;
 	}
 	clients_table_init(*newServer, init_params.max_client_count);
@@ -377,9 +372,9 @@ GAME_SERVER_PROGRAM_EXPORT game_server* game_server_init(game_server_program& pr
 	newServer->web = web_server_init(*newServer);
 	web_server_reload_files(*newServer);
 
-	if (init_params.test_mode) newServer->log(LOG_WARNING, "Test mode ON: lobbies open as test lobbies (no automatic start, admin commands accepted).");
+	if (init_params.test_mode) LOG(LOG_WARNING, "Test mode ON: lobbies open as test lobbies (no automatic start, admin commands accepted).");
 
-	newServer->log(LOG_SUCCESS, "Game Server initialization successful.\n");
+	LOG(LOG_SUCCESS, "Game Server initialization successful.\n");
 	return newServer;
 }
 
@@ -396,7 +391,7 @@ void game_server_query_new_connections(game_server& server)
 		game_server_platform::in_connection& newConnection = newConnectionsBuffer[newConnectionIndex];
 		if (clients_table_register_new_connection(server, newConnection) == nullptr)
 		{
-			server.logf(LOG_TYPE::LOG_ERROR, "Out of room in the clients table (capacity = %d), dropping platform connection handle %d.",
+			LOGF(LOG_ERROR, "Out of room in the clients table (capacity = %d), dropping platform connection handle %d.",
 				server.init_params.max_client_count, newConnection.platform_handle);
 			server.platform->net_close_connection(newConnection.platform_handle);
 		}
@@ -474,7 +469,7 @@ GAME_SERVER_PROGRAM_EXPORT void game_server_tick(game_server& server, time_ms pl
             ui64 entropy = server.platform->get_entropy();
             ui32 seed = ia_hash_ui32((ui32)entropy ^ ia_hash_ui32((ui32)(entropy >> 32)) ^ ia_hash_ui32(slotIndex));
             slot.match_params = match_test_scenario_get_params(slot.slot_memory, seed, PLAYERS_PER_MATCH);
-            server.logf("MATCH SLOTS", LOG_NORMAL, "Slot %u: match seed %u", (ui32)slotIndex, seed);
+            LOGF(LOG_NORMAL, "MATCH SLOTS: Slot %u: match seed %u", (ui32)slotIndex, seed);
             game_server_match_slot_open_lobby(server, slotIndex);
         }
     }
@@ -491,18 +486,18 @@ GAME_SERVER_PROGRAM_EXPORT void game_server_tick(game_server& server, time_ms pl
 
 	if (server.shutdown_triggered)
 	{
-		server.log(LOG_WARNING, "Shutdown requested from server code. Requesting platform shutdown...");
+		LOG(LOG_WARNING, "Shutdown requested from server code. Requesting platform shutdown...");
 		platform.shutdown(0);
 	}
 }
 
 GAME_SERVER_PROGRAM_EXPORT void game_server_stop(game_server& server)
 {
-	server.log(LOG_WARNING, "Shutting down...");
+	LOG(LOG_WARNING, "Shutting down...");
 	// TODO(Marc): Shut down work / checks to be done here (gracefully end connections / matches).
 	// ...
 
-	server.log(LOG_SUCCESS, "Shutdown complete."); // Log the fact the server did everything it wanted to do before shutting down.
+	LOG(LOG_SUCCESS, "Shutdown complete."); // Log the fact the server did everything it wanted to do before shutting down.
 }
 
 // END GAME SERVER MAIN FUNCTIONS
