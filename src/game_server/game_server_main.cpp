@@ -234,9 +234,8 @@ struct game_server_logging_service : CORE_SERVICE_LOGGING
     game_server_platform* platform;
 };
 
-// The message goes out as-is (the assert macros don't forward arguments yet) and never through the formatter,
-// which could assert again on it.
-static void game_server_assert_msg(CORE_SERVICE_ASSERTION& service, const char* msg, const char* filename, ui32 line, ...)
+// The message arrives finished: it never goes through the formatter again, which could assert on it.
+static void game_server_assert_msg(CORE_SERVICE_ASSERTION& service, const char* msg, const char* filename, ui32 line)
 {
     game_server_platform& platform = *((game_server_assertion_service&)service).platform;
     static_mem_arena<256> formatMem;

@@ -778,4 +778,18 @@ static ia_string ia_string_format_args(const ia_string_view& format, mem_arena* 
 	return result.string;
 }
 
+// @NOTE(Marc): Declared in services/assertions.h but defined here as it needs the formatter. Assertions can't include this file,
+// since memory.h and string.h themselves use them.
+template<typename... args_types>
+static void _assert_report(const char* filename, ui32 line, const char* format, const args_types&... args)
+{
+	static_mem_arena<CORE_SERVICE_ASSERTION::MESSAGE_MAX_SIZE> messageMem;
+	messageMem.mem_size--; // Keep room for the terminator.
+
+	ia_string message = ia_string_format(format, &messageMem, args...);
+	message._str[message.length] = '\0';
+
+	_assert_report(filename, line, message._str);
+}
+
 #endif // CORE_STRING_INCLUDED

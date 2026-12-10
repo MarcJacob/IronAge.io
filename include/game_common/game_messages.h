@@ -328,7 +328,7 @@ static inline ui16 get_message_type_payload_size(GAME_MESSAGE_TYPE type)
 		return sizeof(game_message_payload_lobby_admin_set_tick_rate);
 
 	default:
-		ASSERT_MSG(0, "Message type %d is missing a payload structure size association.", type);
+		ASSERT_MSG(0, "Message type %d is missing a payload structure size association.", (i32)type);
 		return 0;
 	}
 }

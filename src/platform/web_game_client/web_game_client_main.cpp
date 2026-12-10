@@ -32,7 +32,7 @@ WASM_IMPORT("web_log_error") void web_log_error(const char* text, ui32 length);
 CORE_SERVICE_ASSERTION* _CORE_SERVICE_ASSERTION_PTR;
 CORE_SERVICE_LOGGING* _CORE_SERVICE_LOGGING_PTR;
 
-static void web_assert_msg(CORE_SERVICE_ASSERTION& service, const char* msg, const char* filename, ui32 line, ...)
+static void web_assert_msg(CORE_SERVICE_ASSERTION& service, const char* msg, const char* filename, ui32 line)
 {
     static_mem_arena<512> locationMem;
     ia_string_builder location(&locationMem);

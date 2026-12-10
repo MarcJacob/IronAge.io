@@ -8,12 +8,26 @@
 // Each function receives the bound struct, so a program can derive from it to carry the state its functions need.
 extern struct CORE_SERVICE_ASSERTION
 {
+    // Longest formatted assert message, terminator included.
+    static constexpr ui32 MESSAGE_MAX_SIZE = 1024;
+
     // Exit function used by ASSERT macro.
     void (*ASSERT_EXIT_FUNC)(CORE_SERVICE_ASSERTION& service);
-    // Message & Exit function used by ASSERT_MSG macro.
-    void (*ASSERT_MSG_FUNC)(CORE_SERVICE_ASSERTION& service, const char* assertMsg, const char* filename, ui32 line, ...);
+    // Message function used by the ASSERT macros. Receives the finished message.
+    void (*ASSERT_MSG_FUNC)(CORE_SERVICE_ASSERTION& service, const char* assertMsg, const char* filename, ui32 line);
 
 } *_CORE_SERVICE_ASSERTION_PTR;
+
+// A message without arguments is reported as-is, never formatted.
+static inline void _assert_report(const char* filename, ui32 line, const char* msg)
+{
+    if (_CORE_SERVICE_ASSERTION_PTR != nullptr && _CORE_SERVICE_ASSERTION_PTR->ASSERT_MSG_FUNC != nullptr)
+        _CORE_SERVICE_ASSERTION_PTR->ASSERT_MSG_FUNC(*_CORE_SERVICE_ASSERTION_PTR, msg, filename, line);
+}
+
+// With arguments, the message is formatted first. Defined at the end of string.h, once the formatter exists.
+template<typename... args_types>
+static void _assert_report(const char* filename, ui32 line, const char* format, const args_types&... args);
 
 #if __clang__
 #define _assert_break() __builtin_trap()
@@ -31,8 +45,7 @@ extern struct CORE_SERVICE_ASSERTION
 #define ASSERT(exp)  \
     if (!(exp)) \
     { \
-        if (_CORE_SERVICE_ASSERTION_PTR != nullptr && _CORE_SERVICE_ASSERTION_PTR->ASSERT_MSG_FUNC != nullptr) \
-            _CORE_SERVICE_ASSERTION_PTR->ASSERT_MSG_FUNC(*_CORE_SERVICE_ASSERTION_PTR, #exp,__FILE_NAME__, __LINE__); \
+        _assert_report(__FILE_NAME__, __LINE__, #exp); \
         if (_CORE_SERVICE_ASSERTION_PTR != nullptr && _CORE_SERVICE_ASSERTION_PTR->ASSERT_EXIT_FUNC != nullptr) \
             _CORE_SERVICE_ASSERTION_PTR->ASSERT_EXIT_FUNC(*_CORE_SERVICE_ASSERTION_PTR); \
         else \
@@ -42,8 +55,7 @@ extern struct CORE_SERVICE_ASSERTION
 #define ASSERT_MSG(exp, fail_msg, ...) \
     if (!(exp)) \
     {			\
-        if (_CORE_SERVICE_ASSERTION_PTR != nullptr && _CORE_SERVICE_ASSERTION_PTR->ASSERT_MSG_FUNC != nullptr) \
-            _CORE_SERVICE_ASSERTION_PTR->ASSERT_MSG_FUNC(*_CORE_SERVICE_ASSERTION_PTR, fail_msg,__FILE_NAME__, __LINE__); \
+        _assert_report(__FILE_NAME__, __LINE__, fail_msg, ##__VA_ARGS__); \
         if (_CORE_SERVICE_ASSERTION_PTR != nullptr && _CORE_SERVICE_ASSERTION_PTR->ASSERT_EXIT_FUNC != nullptr) \
             _CORE_SERVICE_ASSERTION_PTR->ASSERT_EXIT_FUNC(*_CORE_SERVICE_ASSERTION_PTR); \
         else \

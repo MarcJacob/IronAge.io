@@ -154,9 +154,8 @@ void win32_platform_log(game_server_platform& platform,LOG_TYPE type, const ia_s
 CORE_SERVICE_ASSERTION* _CORE_SERVICE_ASSERTION_PTR = nullptr;
 CORE_SERVICE_LOGGING* _CORE_SERVICE_LOGGING_PTR = nullptr;
 
-// The message goes out as-is (the assert macros don't forward arguments yet) and never through the formatter,
-// which could assert again on it.
-static void win32_assert_msg(CORE_SERVICE_ASSERTION& service, const char* msg, const char* filename, ui32 line, ...)
+// The message arrives finished: it never goes through the formatter again, which could assert on it.
+static void win32_assert_msg(CORE_SERVICE_ASSERTION& service, const char* msg, const char* filename, ui32 line)
 {
 	static_mem_arena<512> locationMem;
 	ia_string_builder location(&locationMem);
@@ -205,7 +204,7 @@ static ia_string win32_resource_path(const ia_string_view& rel_path, mem_arena& 
 static void win32_strip_resources_path(game_server_resource_path& path)
 {
 	ASSERT_MSG(path.length >= GAME_SERVER_RESOURCES_DIR.length && ia_string_starts_with(path, GAME_SERVER_RESOURCES_DIR),
-		"Resource file path \"%.*s\" is not located in the resources folder.", (int)path.length, path._str);
+		"Resource file path \"%s\" is not located in the resources folder.", path);
 
 	ia_string_chop_right(path, GAME_SERVER_RESOURCES_DIR.length - 1);
 	path._str[0] = '.';
@@ -271,7 +270,7 @@ ui8 win32_list_files_recursive(const ia_string_view& search_path, game_server_re
 
 	// A path too long to be listed is fatal, as the server must be able to ingest every resource file.
 	ASSERT_MSG(search_path.length < GAME_SERVER_RESOURCE_PATH_MAX_LEN,
-		"Resource search path \"%.*s\" is too long (max is %d).", (int)search_path.length, search_path.view_str, (int)GAME_SERVER_RESOURCE_PATH_MAX_LEN - 1);
+		"Resource search path \"%s\" is too long (max is %d).", search_path, (int)GAME_SERVER_RESOURCE_PATH_MAX_LEN - 1);
 
 	// Only accept paths that end with a wildcard.
 	if (search_path.is_empty() || !ia_string_ends_with(search_path, "*"))
@@ -313,7 +312,7 @@ ui8 win32_list_files_recursive(const ia_string_view& search_path, game_server_re
 			ia_string_append(folderPath, "/*", true);
 
 			ASSERT_MSG(folderPath.length == folderPart.length + fileName.length + 2,
-				"Resource folder \"%.*s\" in \"%.*s\" has a path too long for a resource file path.", (int)fileName.length, fileName.view_str, (int)folderPart.length, folderPart.view_str);
+				"Resource folder \"%s\" in \"%s\" has a path too long for a resource file path.", fileName, folderPart);
 
 			ui8 writtenCount = win32_list_files_recursive(folderPath, out_paths, index, max_index);
 			index += writtenCount;
@@ -326,7 +325,7 @@ ui8 win32_list_files_recursive(const ia_string_view& search_path, game_server_re
 			ia_string_append(out_paths[index], fileName, true);
 
 			ASSERT_MSG(out_paths[index].length == folderPart.length + fileName.length,
-				"Resource file \"%.*s\" in \"%.*s\" has a path too long for a resource file path.", (int)fileName.length, fileName.view_str, (int)folderPart.length, folderPart.view_str);
+				"Resource file \"%s\" in \"%s\" has a path too long for a resource file path.", fileName, folderPart);
 
 			index++;
 		}
